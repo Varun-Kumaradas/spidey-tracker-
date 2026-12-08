@@ -158,11 +158,8 @@ wss.on('connection', (ws, req) => {
         name: msg.name,
         intro: msg.intro,
         badge: Boolean(msg.badge),
-        ack: Boolean(msg.ack),
         clientId: ws.clientId || ''
       }));
-    } else if ((msg.type === 'voice_start' || msg.type === 'voice_end') && ws.partner && ws.partner.readyState === 1) {
-      ws.partner.send(JSON.stringify({ type: msg.type }));
     } else if (msg.type === 'direct_chat') {
       const text = String(msg.text || '').trim().slice(0, 500);
       if (!text) return;
@@ -187,12 +184,7 @@ wss.on('connection', (ws, req) => {
         pendingDirectMessages.set(key, list);
         ws.send(JSON.stringify({ type: 'direct_queued', toClientId: key }));
       }
-    } else if (
-      msg.type === 'direct_typing' ||
-      msg.type === 'direct_seen' ||
-      msg.type === 'direct_voice_start' ||
-      msg.type === 'direct_voice_end'
-    ) {
+    } else if (msg.type === 'direct_typing' || msg.type === 'direct_seen') {
       const target = findTargetClient(msg.toClientId, msg.toHandle);
       if (target) {
         target.send(JSON.stringify({
