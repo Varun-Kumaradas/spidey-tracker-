@@ -1,4 +1,5 @@
 const http = require('http');
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { WebSocketServer } = require('ws');
@@ -6,17 +7,20 @@ const geoip = require('geoip-lite');
 
 const app = express();
 app.set('trust proxy', true);
+app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(__dirname));
 app.get('/', (req, res) => {
   const pubIndex = path.join(__dirname, 'public', 'index.html');
   const rootIndex = path.join(__dirname, 'index.html');
-  res.sendFile(require('fs').existsSync(pubIndex) ? pubIndex : rootIndex);
+  res.sendFile(fs.existsSync(pubIndex) ? pubIndex : rootIndex);
 });
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 
 let waitingClient = null;
+const clientsById = new Map();
+const pendingDirectMessages = new Map();
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 
 function getClientCountry(req) {
@@ -52,6 +56,19 @@ function unpair(ws, notifyPartner = true) {
   }
 }
 
+function findTargetClient(toClientId, toHandle) {
+  if (toClientId) {
+    const byId = clientsById.get(String(toClientId));
+    if (byId && byId.readyState === 1) return byId;
+  }
+  if (toHandle) {
+    for (const client of wss.clients) {
+      if (client.readyState === 1 && client.handle === toHandle) return client;
+    }
+  }
+  return null;
+}
+
 function distanceMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000;
   const toRad = (d) => (d * Math.PI) / 180;
@@ -62,8 +79,12 @@ function distanceMeters(lat1, lng1, lat2, lng2) {
 }
 
 wss.on('connection', (ws, req) => {
-  const country = getClientCountry(req); // IP is never stored or exposed
+  const country = getClientCountry(req);
   ws.handle = 'SPIDEY #' + Math.random().toString(16).slice(2, 6).toUpperCase();
+  ws.clientId = '';
+  ws.name = '';
+  ws.intro = '';
+  ws.badge = false;
   ws.country = country;
   ws.avatarId = 0;
   ws.partner = null;
@@ -76,7 +97,29 @@ wss.on('connection', (ws, req) => {
     let msg;
     try { msg = JSON.parse(raw.toString()); } catch { return; }
 
-    if (msg.type === 'find') {
+    if (msg.type === 'register') {
+      const cid = String(msg.clientId || '').trim().slice(0, 80);
+      if (cid) {
+        ws.clientId = cid;
+        clientsById.set(cid, ws);
+      }
+      if (typeof msg.name === 'string') ws.name = msg.name.trim().slice(0, 60);
+      if (typeof msg.intro === 'string') ws.intro = msg.intro.trim().slice(0, 200);
+      if (typeof msg.avatarId === 'number') ws.avatarId = msg.avatarId;
+      ws.badge = Boolean(msg.badge);
+
+      if (ws.clientId && pendingDirectMessages.has(ws.clientId)) {
+        const queued = pendingDirectMessages.get(ws.clientId) || [];
+        pendingDirectMessages.delete(ws.clientId);
+        queued.forEach((payload) => {
+          if (ws.readyState === 1) ws.send(JSON.stringify(payload));
+        });
+      }
+    } else if (msg.type === 'find') {
+      if (msg.clientId && !ws.clientId) {
+        ws.clientId = String(msg.clientId).trim().slice(0, 80);
+        if (ws.clientId) clientsById.set(ws.clientId, ws);
+      }
       ws.avatarId = typeof msg.avatarId === 'number' ? msg.avatarId : 0;
       unpair(ws, true);
       if (waitingClient && waitingClient !== ws && waitingClient.readyState === 1) {
@@ -84,8 +127,20 @@ wss.on('connection', (ws, req) => {
         waitingClient = null;
         ws.partner = partner;
         partner.partner = ws;
-        ws.send(JSON.stringify({ type: 'matched', handle: partner.handle, country: partner.country, avatarId: partner.avatarId }));
-        partner.send(JSON.stringify({ type: 'matched', handle: ws.handle, country: ws.country, avatarId: ws.avatarId }));
+        ws.send(JSON.stringify({
+          type: 'matched',
+          handle: partner.handle,
+          partnerClientId: partner.clientId || '',
+          country: partner.country,
+          avatarId: partner.avatarId
+        }));
+        partner.send(JSON.stringify({
+          type: 'matched',
+          handle: ws.handle,
+          partnerClientId: ws.clientId || '',
+          country: ws.country,
+          avatarId: ws.avatarId
+        }));
       } else {
         waitingClient = ws;
         ws.send(JSON.stringify({ type: 'searching' }));
@@ -98,9 +153,55 @@ wss.on('connection', (ws, req) => {
     } else if (msg.type === 'typing' && ws.partner && ws.partner.readyState === 1) {
       ws.partner.send(JSON.stringify({ type: 'typing' }));
     } else if (msg.type === 'unveil' && ws.partner && ws.partner.readyState === 1) {
-      ws.partner.send(JSON.stringify({ type: 'unveil', name: msg.name, intro: msg.intro, badge: Boolean(msg.badge) }));
+      ws.partner.send(JSON.stringify({
+        type: 'unveil',
+        name: msg.name,
+        intro: msg.intro,
+        badge: Boolean(msg.badge),
+        ack: Boolean(msg.ack),
+        clientId: ws.clientId || ''
+      }));
     } else if ((msg.type === 'voice_start' || msg.type === 'voice_end') && ws.partner && ws.partner.readyState === 1) {
       ws.partner.send(JSON.stringify({ type: msg.type }));
+    } else if (msg.type === 'direct_chat') {
+      const text = String(msg.text || '').trim().slice(0, 500);
+      if (!text) return;
+      const target = findTargetClient(msg.toClientId, msg.toHandle);
+      const payload = {
+        type: 'direct_chat',
+        fromClientId: ws.clientId || '',
+        fromHandle: ws.handle,
+        fromName: ws.name || msg.fromName || ws.handle,
+        country: ws.country,
+        avatarId: ws.avatarId,
+        intro: ws.intro,
+        badge: ws.badge,
+        text
+      };
+      if (target) {
+        target.send(JSON.stringify(payload));
+      } else if (msg.toClientId) {
+        const key = String(msg.toClientId);
+        const list = pendingDirectMessages.get(key) || [];
+        if (list.length < 50) list.push(payload);
+        pendingDirectMessages.set(key, list);
+        ws.send(JSON.stringify({ type: 'direct_queued', toClientId: key }));
+      }
+    } else if (
+      msg.type === 'direct_typing' ||
+      msg.type === 'direct_seen' ||
+      msg.type === 'direct_voice_start' ||
+      msg.type === 'direct_voice_end'
+    ) {
+      const target = findTargetClient(msg.toClientId, msg.toHandle);
+      if (target) {
+        target.send(JSON.stringify({
+          type: msg.type,
+          fromClientId: ws.clientId || '',
+          fromHandle: ws.handle,
+          fromName: ws.name || msg.fromName || ws.handle
+        }));
+      }
     } else if (msg.type === 'proximity_ping') {
       ws.radar = {
         active: Boolean(msg.active),
@@ -128,6 +229,9 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     unpair(ws, true);
+    if (ws.clientId && clientsById.get(ws.clientId) === ws) {
+      clientsById.delete(ws.clientId);
+    }
     broadcastOnlineCount();
   });
 });

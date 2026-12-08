@@ -2500,9 +2500,23 @@
         hasGreatPowerBadge: false,
         myName: '',
         myIntro: '',
+        myClientId: (function () {
+          try {
+            let cid = localStorage.getItem('spidey_client_id');
+            if (!cid) {
+              cid = 'cid_' + Date.now().toString(36) + '_' + Math.random().toString(16).slice(2, 10);
+              localStorage.setItem('spidey_client_id', cid);
+            }
+            return cid;
+          } catch (_) {
+            return 'cid_' + Math.random().toString(16).slice(2, 10);
+          }
+        })(),
+        partnerClientId: '',
         partnerAvatarId: null,
         partnerName: null,
         partnerIntro: null,
+        partnerHasBadge: false,
         currentChatId: null,
         currentChatSaved: false,
         currentMessages: [],
@@ -2735,7 +2749,9 @@
         const idx = state.savedChats.findIndex((c) => c.id === state.currentChatId);
         if (idx >= 0) {
           state.savedChats[idx].messages = state.currentMessages.slice();
-          state.savedChats[idx].partnerName = state.partnerName || state.partnerHandle;
+          if (state.partnerName) state.savedChats[idx].partnerName = state.partnerName;
+          if (state.partnerClientId) state.savedChats[idx].partnerClientId = state.partnerClientId;
+          state.savedChats[idx].partnerHasBadge = Boolean(state.partnerHasBadge);
           state.savedChats[idx].updatedAt = nowTime();
           persistSavedChats();
           renderChatList();
@@ -2866,6 +2882,27 @@
 
       // --- Live WebSocket Client (Real Multi-User Pairing on Render / Node Server) ---
       let liveWs = null;
+      function registerLiveClient() {
+        if (liveWs && liveWs.readyState === 1) {
+          liveWs.send(JSON.stringify({
+            type: 'register',
+            clientId: state.myClientId,
+            name: state.myName || '',
+            avatarId: state.myAvatarId,
+            intro: state.myIntro || '',
+            badge: Boolean(state.hasGreatPowerBadge)
+          }));
+        }
+      }
+
+      function findSavedChatForSender(fromClientId, fromHandle, fromName) {
+        return state.savedChats.find((c) =>
+          (fromClientId && c.partnerClientId === fromClientId) ||
+          (fromHandle && c.partnerHandle === fromHandle) ||
+          (fromName && c.partnerName && c.partnerName === fromName)
+        );
+      }
+
       function connectLiveSocket() {
         if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
         try {
@@ -2875,6 +2912,7 @@
             if (state.mode === 'live') {
               el.onlineCounter.textContent = 'ONLINE: 1';
             }
+            registerLiveClient();
           };
           liveWs.onmessage = function (ev) {
             let msg;
@@ -2895,12 +2933,14 @@
                 (msg.country && msg.country.name) || 'UNKNOWN',
                 (msg.country && msg.country.code) || '',
                 null,
-                msg.avatarId
+                msg.avatarId,
+                msg.partnerClientId || ''
               );
             } else if (msg.type === 'chat' && state.mode === 'live' && state.status === 'connected') {
               setTyping('');
               playTone(660, 0.06, 'square');
-              appendMessage('stranger', 'SPIDEY (' + (state.partnerCountryCode || state.partnerCountry) + ')', msg.text);
+              const senderLabel = (state.currentChatSaved && state.partnerName ? state.partnerName : 'SPIDEY') + ' (' + (state.partnerCountryCode || state.partnerCountry) + ')';
+              appendMessage('stranger', senderLabel, msg.text);
               triggerAlert('message', (state.currentChatSaved && state.partnerName ? state.partnerName : 'Spidey') + ': ' + msg.text);
               if (liveWs && liveWs.readyState === 1) liveWs.send(JSON.stringify({ type: 'seen' }));
             } else if (msg.type === 'seen' && state.mode === 'live') {
@@ -2912,18 +2952,90 @@
             } else if (msg.type === 'unveil' && state.mode === 'live' && state.status === 'connected') {
               state.partnerName = msg.name || state.partnerHandle;
               if (msg.intro) state.partnerIntro = msg.intro;
+              if (msg.clientId) state.partnerClientId = msg.clientId;
               state.partnerHasBadge = Boolean(msg.badge);
               state.currentChatSaved = true;
               saveCurrentChatToList(true);
               renderCards();
-              appendSystem('SPIDEY SAVED THE CHAT & UNVEILED NAME: ' + state.partnerName);
+              appendSystem(msg.ack
+                ? 'PROFILE UNVEILED: ' + state.partnerName + ' (' + state.partnerCountry + ').'
+                : 'SPIDEY SAVED THE CHAT & UNVEILED NAME: ' + state.partnerName);
+              if (!msg.ack && liveWs && liveWs.readyState === 1) {
+                liveWs.send(JSON.stringify({
+                  type: 'unveil',
+                  name: state.myName || state.myHandle,
+                  intro: state.myIntro,
+                  badge: Boolean(state.hasGreatPowerBadge),
+                  ack: true
+                }));
+              }
+            } else if (msg.type === 'direct_chat') {
+              const code = (msg.country && msg.country.code) || '??';
+              const cName = (msg.country && msg.country.name) || 'UNKNOWN';
+              let entry = findSavedChatForSender(msg.fromClientId, msg.fromHandle, msg.fromName);
+              if (!entry) {
+                entry = {
+                  id: 'chat_' + Date.now() + '_' + Math.random().toString(16).slice(2, 6),
+                  partnerClientId: msg.fromClientId || '',
+                  partnerHandle: msg.fromHandle || 'SPIDEY',
+                  partnerName: msg.fromName || msg.fromHandle || 'SPIDEY',
+                  partnerIntro: msg.intro || 'Exploring the multiverse anonymously.',
+                  partnerHasBadge: Boolean(msg.badge),
+                  partnerCountry: cName,
+                  partnerCountryCode: code,
+                  partnerAvatarId: typeof msg.avatarId === 'number' ? msg.avatarId : 0,
+                  personaIndex: 0,
+                  online: true,
+                  messages: [],
+                  updatedAt: nowTime()
+                };
+                state.savedChats.unshift(entry);
+              } else {
+                if (msg.fromClientId) entry.partnerClientId = msg.fromClientId;
+                if (msg.fromName) entry.partnerName = msg.fromName;
+                entry.online = true;
+                entry.updatedAt = nowTime();
+              }
+              const isViewingThisSaved = state.inSavedChatMode && state.status === 'connected' && (
+                (msg.fromClientId && state.partnerClientId === msg.fromClientId) ||
+                state.currentChatId === entry.id
+              );
+              if (isViewingThisSaved) {
+                setTyping('');
+                playTone(660, 0.06, 'square');
+                appendMessage('stranger', (entry.partnerName || 'SPIDEY') + ' (' + code + ')', msg.text);
+                if (liveWs && liveWs.readyState === 1 && entry.partnerClientId) {
+                  liveWs.send(JSON.stringify({ type: 'direct_seen', toClientId: entry.partnerClientId, toHandle: entry.partnerHandle }));
+                }
+              } else {
+                entry.messages = entry.messages || [];
+                entry.messages.push({ senderType: 'stranger', label: (entry.partnerName || 'SPIDEY') + ' (' + code + ')', text: msg.text, seen: false, time: nowTime() });
+                persistSavedChats();
+                renderChatList();
+                playTone(660, 0.06, 'square');
+              }
+              triggerAlert('message', (entry.partnerName || 'Spidey') + ': ' + msg.text, entry.id);
+            } else if (msg.type === 'direct_typing') {
+              if (state.inSavedChatMode && state.status === 'connected' && (!msg.fromClientId || state.partnerClientId === msg.fromClientId)) {
+                setTyping((msg.fromName || state.partnerName || 'SPIDEY') + ' IS TYPING...');
+                clearTimeout(state.typingTimer);
+                state.typingTimer = setTimeout(() => setTyping(''), 1500);
+              }
+            } else if (msg.type === 'direct_seen') {
+              if (state.inSavedChatMode && state.status === 'connected') {
+                markOutgoingMessagesSeen();
+              }
+            } else if (msg.type === 'direct_queued') {
+              if (state.inSavedChatMode && state.status === 'connected') {
+                appendSystem((state.partnerName || 'SPIDEY') + ' IS OFFLINE RIGHT NOW — MESSAGE QUEUED FOR DELIVERY.');
+              }
             } else if (msg.type === 'voice_start' && state.mode === 'live') {
               appendSystem((state.partnerName || state.partnerHandle) + ' STARTED VOICE CHAT.');
             } else if (msg.type === 'voice_end' && state.mode === 'live') {
               stopVoiceChat(true);
               appendSystem((state.partnerName || state.partnerHandle) + ' ENDED VOICE CHAT.');
             } else if (msg.type === 'partner_left' && state.mode === 'live' && state.status === 'connected') {
-              endChat(true);
+              if (!state.inSavedChatMode) endChat(true);
             } else if (msg.type === 'proximity_match' && state.alwaysOnline) {
               handleNearbyCandidate({
                 handle: msg.handle,
@@ -3005,7 +3117,20 @@
               state.currentChatSaved = true;
               saveCurrentChatToList(true);
               renderCards();
-              appendSystem('SPIDEY SAVED THE CHAT & UNVEILED NAME: ' + state.partnerName);
+              appendSystem(msg.ack
+                ? 'PROFILE UNVEILED: ' + state.partnerName + ' (' + state.partnerCountry + ').'
+                : 'SPIDEY SAVED THE CHAT & UNVEILED NAME: ' + state.partnerName);
+              if (!msg.ack && channel) {
+                channel.postMessage({
+                  type: 'UNVEIL',
+                  from: state.myHandle,
+                  to: state.partnerHandle,
+                  name: state.myName || state.myHandle,
+                  intro: state.myIntro,
+                  badge: state.hasGreatPowerBadge,
+                  ack: true
+                });
+              }
             } else if (msg.type === 'LEAVE' && msg.to === state.myHandle && state.status === 'connected' && msg.from === state.partnerHandle) {
               endChat(true);
             }
@@ -3121,7 +3246,8 @@
 
         if (state.mode === 'live') {
           if (liveWs && liveWs.readyState === 1) {
-            liveWs.send(JSON.stringify({ type: 'find', avatarId: state.myAvatarId }));
+            registerLiveClient();
+            liveWs.send(JSON.stringify({ type: 'find', avatarId: state.myAvatarId, clientId: state.myClientId }));
           } else {
             appendSystem('CONNECTING TO LIVE SERVER... PLEASE TRY AGAIN IN A MOMENT.');
           }
@@ -3154,10 +3280,12 @@
         }
       }
 
-      function connectWithPartner(handle, country, code, persona, avatarId) {
+      function connectWithPartner(handle, country, code, persona, avatarId, partnerClientId) {
         state.status = 'connected';
+        state.partnerClientId = partnerClientId || '';
+        state.partnerHasBadge = false;
         state.partnerHandle = handle;
-        state.partnerName = persona && persona.name ? persona.name : handle;
+        state.partnerName = persona && persona.name ? persona.name : '';
         state.partnerIntro = persona && persona.intro ? persona.intro : 'Exploring the multiverse anonymously.';
         state.partnerCountry = country;
         state.partnerCountryCode = code;
@@ -3239,7 +3367,44 @@
         playTone(520, 0.04, 'square');
         appendMessage('me', 'YOU (' + (state.myCountryCode || state.myCountry) + ')', text);
 
-        if (state.mode === 'live' && liveWs && liveWs.readyState === 1) {
+        if (state.inSavedChatMode) {
+          if (state.mode === 'live' && liveWs && liveWs.readyState === 1 && (state.partnerClientId || state.partnerHandle)) {
+            liveWs.send(JSON.stringify({
+              type: 'direct_chat',
+              toClientId: state.partnerClientId || '',
+              toHandle: state.partnerHandle || '',
+              fromName: state.myName || state.myHandle,
+              text: text
+            }));
+          } else if (state.mode === 'tab' && channel && state.partnerHandle) {
+            channel.postMessage({
+              type: 'CHAT',
+              from: state.myHandle,
+              to: state.partnerHandle,
+              text: text
+            });
+          } else if (state.partnerPersona) {
+            clearTimeout(state.replyTimer);
+            const persona = state.partnerPersona;
+            const code = state.partnerCountryCode;
+            setTimeout(() => {
+              if (state.status !== 'connected') return;
+              markOutgoingMessagesSeen();
+              setTyping('SPIDEY IS TYPING...');
+            }, 500);
+            state.replyTimer = setTimeout(() => {
+              if (state.status !== 'connected') return;
+              setTyping('');
+              const pool = persona.replies;
+              const reply = pool[Math.floor(Math.random() * pool.length)];
+              playTone(660, 0.06, 'square');
+              appendMessage('stranger', (state.partnerName || 'SPIDEY') + ' (' + code + ')', reply);
+              triggerAlert('message', (state.partnerName || 'Spidey') + ': ' + reply, state.currentChatId);
+            }, 1100 + Math.floor(Math.random() * 900));
+          } else {
+            appendSystem('RECONNECTING TO LIVE SERVER... MESSAGE NOT SENT.');
+          }
+        } else if (state.mode === 'live' && liveWs && liveWs.readyState === 1) {
           liveWs.send(JSON.stringify({ type: 'chat', text: text }));
         } else if (state.mode === 'tab' && channel && state.partnerHandle) {
           channel.postMessage({
@@ -3271,7 +3436,16 @@
 
       el.msgInput.addEventListener('input', function () {
         if (state.status === 'connected' && state.mode === 'live' && liveWs && liveWs.readyState === 1) {
-          liveWs.send(JSON.stringify({ type: 'typing' }));
+          if (state.inSavedChatMode && (state.partnerClientId || state.partnerHandle)) {
+            liveWs.send(JSON.stringify({
+              type: 'direct_typing',
+              toClientId: state.partnerClientId || '',
+              toHandle: state.partnerHandle || '',
+              fromName: state.myName || state.myHandle
+            }));
+          } else {
+            liveWs.send(JSON.stringify({ type: 'typing' }));
+          }
         } else if (state.status === 'connected' && state.mode === 'tab' && channel && state.partnerHandle) {
           channel.postMessage({
             type: 'TYPING',
@@ -3431,6 +3605,7 @@
         const unveiledName = state.partnerName || state.partnerHandle;
         const entry = {
           id: state.currentChatId,
+          partnerClientId: state.partnerClientId || '',
           partnerHandle: state.partnerHandle,
           partnerName: unveiledName,
           partnerIntro: state.partnerIntro || 'Exploring the multiverse anonymously.',
@@ -3466,6 +3641,8 @@
         persistSavedChats();
         state.currentChatId = entry.id;
         state.currentChatSaved = true;
+        state.partnerClientId = entry.partnerClientId || '';
+        state.partnerHasBadge = Boolean(entry.partnerHasBadge);
         state.partnerHandle = entry.partnerHandle;
         state.partnerName = entry.partnerName;
         state.partnerIntro = entry.partnerIntro || 'Exploring the multiverse anonymously.';
@@ -3628,7 +3805,13 @@
         if (state.status !== 'connected' || state.currentChatSaved) return;
         saveCurrentChatToList(false);
         if (state.mode === 'live' && liveWs && liveWs.readyState === 1) {
-          liveWs.send(JSON.stringify({ type: 'chat', text: text }));
+          liveWs.send(JSON.stringify({
+            type: 'unveil',
+            name: state.myName || state.myHandle,
+            intro: state.myIntro,
+            badge: Boolean(state.hasGreatPowerBadge),
+            ack: false
+          }));
         } else if (state.mode === 'tab' && channel && state.partnerHandle) {
           channel.postMessage({
             type: 'UNVEIL',
@@ -3804,6 +3987,7 @@
         const entered = el.userNameInput.value.trim().toUpperCase();
         const introWords = clampToTenWords(el.userIntroInput.value);
         state.myName = entered || ('AGENT-' + state.myHandle.slice(-4));
+        registerLiveClient();
         state.hasGreatPowerBadge = Boolean(state.googleName && state.myName && state.googleName === state.myName);
         state.myIntro = introWords.join(' ') || 'Friendly Spidey swinging through the multiverse.';
         playTone(880, 0.07, 'square');
