@@ -2491,7 +2491,7 @@
 
       const state = {
         status: 'idle', // 'idle' | 'searching' | 'connected'
-        mode: 'auto',   // 'auto' (simulated online stranger) | 'tab' (real 2-tab BroadcastChannel)
+        mode: 'live',   // 'live' (real WebSocket server) | 'auto' (demo) | 'tab' (2-tab)
         sfx: true,
         theme: 'crt',
         myAvatarId: 0,
@@ -2864,6 +2864,86 @@
         renderCards();
       }
 
+      // --- Live WebSocket Client (Real Multi-User Pairing on Render / Node Server) ---
+      let liveWs = null;
+      function connectLiveSocket() {
+        if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+        try {
+          const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+          liveWs = new WebSocket(proto + location.host);
+          liveWs.onopen = function () {
+            if (state.mode === 'live') {
+              el.onlineCounter.textContent = 'ONLINE: 1';
+            }
+          };
+          liveWs.onmessage = function (ev) {
+            let msg;
+            try { msg = JSON.parse(ev.data); } catch { return; }
+            if (msg.type === 'online') {
+              state.onlineCount = msg.count;
+              el.onlineCounter.textContent = 'ONLINE: ' + msg.count;
+            } else if (msg.type === 'identity') {
+              state.myHandle = msg.handle;
+              if (msg.country && msg.country.name && msg.country.name !== 'UNKNOWN') {
+                state.myCountry = msg.country.name;
+                state.myCountryCode = msg.country.code || '';
+              }
+              renderCards();
+            } else if (msg.type === 'matched' && state.mode === 'live') {
+              connectWithPartner(
+                msg.handle,
+                (msg.country && msg.country.name) || 'UNKNOWN',
+                (msg.country && msg.country.code) || '',
+                null,
+                msg.avatarId
+              );
+            } else if (msg.type === 'chat' && state.mode === 'live' && state.status === 'connected') {
+              setTyping('');
+              playTone(660, 0.06, 'square');
+              appendMessage('stranger', 'SPIDEY (' + (state.partnerCountryCode || state.partnerCountry) + ')', msg.text);
+              triggerAlert('message', (state.currentChatSaved && state.partnerName ? state.partnerName : 'Spidey') + ': ' + msg.text);
+              if (liveWs && liveWs.readyState === 1) liveWs.send(JSON.stringify({ type: 'seen' }));
+            } else if (msg.type === 'seen' && state.mode === 'live') {
+              markOutgoingMessagesSeen();
+            } else if (msg.type === 'typing' && state.mode === 'live' && state.status === 'connected') {
+              setTyping('SPIDEY IS TYPING...');
+              clearTimeout(state.typingTimer);
+              state.typingTimer = setTimeout(() => setTyping(''), 1500);
+            } else if (msg.type === 'unveil' && state.mode === 'live' && state.status === 'connected') {
+              state.partnerName = msg.name || state.partnerHandle;
+              if (msg.intro) state.partnerIntro = msg.intro;
+              state.partnerHasBadge = Boolean(msg.badge);
+              state.currentChatSaved = true;
+              saveCurrentChatToList(true);
+              renderCards();
+              appendSystem('SPIDEY SAVED THE CHAT & UNVEILED NAME: ' + state.partnerName);
+            } else if (msg.type === 'voice_start' && state.mode === 'live') {
+              appendSystem((state.partnerName || state.partnerHandle) + ' STARTED VOICE CHAT.');
+            } else if (msg.type === 'voice_end' && state.mode === 'live') {
+              stopVoiceChat(true);
+              appendSystem((state.partnerName || state.partnerHandle) + ' ENDED VOICE CHAT.');
+            } else if (msg.type === 'partner_left' && state.mode === 'live' && state.status === 'connected') {
+              endChat(true);
+            } else if (msg.type === 'proximity_match' && state.alwaysOnline) {
+              handleNearbyCandidate({
+                handle: msg.handle,
+                country: (msg.country && msg.country.name) || state.myCountry,
+                code: (msg.country && msg.country.code) || state.myCountryCode,
+                avatarId: msg.avatarId,
+                persona: null,
+                lat: state.myGps ? state.myGps.lat : 0,
+                lng: state.myGps ? state.myGps.lng : 0,
+                savedNames: msg.mutuals || []
+              });
+            }
+          };
+          liveWs.onclose = function () {
+            setTimeout(connectLiveSocket, 2500);
+          };
+        } catch (_) {}
+      }
+      connectLiveSocket();
+
       // --- BroadcastChannel for Real 2-Tab Local Multi-Verse ---
       let channel = null;
       try {
@@ -3039,7 +3119,13 @@
           ? 'WAITING FOR ANOTHER BROWSER TAB IN 2-TAB SYNC MODE...'
           : 'SEARCHING FOR AN ONLINE SPIDEY...');
 
-        if (state.mode === 'tab') {
+        if (state.mode === 'live') {
+          if (liveWs && liveWs.readyState === 1) {
+            liveWs.send(JSON.stringify({ type: 'find', avatarId: state.myAvatarId }));
+          } else {
+            appendSystem('CONNECTING TO LIVE SERVER... PLEASE TRY AGAIN IN A MOMENT.');
+          }
+        } else if (state.mode === 'tab') {
           if (channel) {
             channel.postMessage({
               type: 'SEEK',
@@ -3106,6 +3192,9 @@
       function endChat(remoteEnded) {
         clearTimers();
         stopVoiceChat(true);
+        if (state.status === 'connected' && !remoteEnded && state.mode === 'live' && liveWs && liveWs.readyState === 1) {
+          liveWs.send(JSON.stringify({ type: 'leave' }));
+        }
         if (state.status === 'connected' && !remoteEnded && state.mode === 'tab' && channel && state.partnerHandle) {
           channel.postMessage({
             type: 'LEAVE',
@@ -3150,7 +3239,9 @@
         playTone(520, 0.04, 'square');
         appendMessage('me', 'YOU (' + (state.myCountryCode || state.myCountry) + ')', text);
 
-        if (state.mode === 'tab' && channel && state.partnerHandle) {
+        if (state.mode === 'live' && liveWs && liveWs.readyState === 1) {
+          liveWs.send(JSON.stringify({ type: 'chat', text: text }));
+        } else if (state.mode === 'tab' && channel && state.partnerHandle) {
           channel.postMessage({
             type: 'CHAT',
             from: state.myHandle,
@@ -3179,7 +3270,9 @@
       });
 
       el.msgInput.addEventListener('input', function () {
-        if (state.status === 'connected' && state.mode === 'tab' && channel && state.partnerHandle) {
+        if (state.status === 'connected' && state.mode === 'live' && liveWs && liveWs.readyState === 1) {
+          liveWs.send(JSON.stringify({ type: 'typing' }));
+        } else if (state.status === 'connected' && state.mode === 'tab' && channel && state.partnerHandle) {
           channel.postMessage({
             type: 'TYPING',
             from: state.myHandle,
@@ -3200,11 +3293,18 @@
 
       el.modeToggleBtn.addEventListener('click', function () {
         if (state.status !== 'idle') endChat(false);
-        state.mode = state.mode === 'auto' ? 'tab' : 'auto';
-        el.modeToggleBtn.textContent = state.mode === 'auto' ? 'MODE: AUTO-MATCH' : 'MODE: 2-TAB SYNC';
-        appendSystem(state.mode === 'tab'
-          ? 'SWITCHED TO 2-TAB SYNC. OPEN THIS PAGE IN A 2ND TAB TO TEXT YOURSELF LIVE.'
-          : 'SWITCHED TO AUTO-MATCH DEMO MODE.');
+        const order = ['live', 'auto', 'tab'];
+        state.mode = order[(order.indexOf(state.mode) + 1) % order.length];
+        el.modeToggleBtn.textContent = state.mode === 'live'
+          ? 'MODE: LIVE SERVER'
+          : state.mode === 'auto'
+            ? 'MODE: AUTO-MATCH'
+            : 'MODE: 2-TAB SYNC';
+        appendSystem(state.mode === 'live'
+          ? 'SWITCHED TO LIVE SERVER MODE (REAL MULTI-USER PAIRING).'
+          : state.mode === 'tab'
+            ? 'SWITCHED TO 2-TAB SYNC. OPEN THIS PAGE IN A 2ND TAB TO TEXT YOURSELF LIVE.'
+            : 'SWITCHED TO AUTO-MATCH DEMO MODE.');
       });
 
       el.sfxToggleBtn.addEventListener('click', function () {
@@ -3527,7 +3627,9 @@
       el.saveChatBtn.addEventListener('click', function () {
         if (state.status !== 'connected' || state.currentChatSaved) return;
         saveCurrentChatToList(false);
-        if (state.mode === 'tab' && channel && state.partnerHandle) {
+        if (state.mode === 'live' && liveWs && liveWs.readyState === 1) {
+          liveWs.send(JSON.stringify({ type: 'chat', text: text }));
+        } else if (state.mode === 'tab' && channel && state.partnerHandle) {
           channel.postMessage({
             type: 'UNVEIL',
             from: state.myHandle,
@@ -4251,7 +4353,9 @@
         appendSystem('VOICE CHAT CONNECTED WITH ' + (state.partnerName || state.partnerHandle) + '.');
         triggerAlert('voice', 'Voice link active with ' + (state.partnerName || state.partnerHandle));
 
-        if (state.mode === 'tab' && channel && state.partnerHandle) {
+        if (state.mode === 'live' && liveWs && liveWs.readyState === 1) {
+          liveWs.send(JSON.stringify({ type: 'chat', text: text }));
+        } else if (state.mode === 'tab' && channel && state.partnerHandle) {
           channel.postMessage({ type: 'VOICE_START', from: state.myHandle, to: state.partnerHandle });
         } else if (state.sfx && 'speechSynthesis' in window) {
           try {
@@ -4666,6 +4770,7 @@
       } catch (_) {}
 
       setInterval(function () {
+        if (state.mode === 'live' && liveWs && liveWs.readyState === 1) return;
         const delta = Math.floor(Math.random() * 5) - 2;
         state.onlineCount = Math.max(98, state.onlineCount + delta);
         el.onlineCounter.textContent = 'ONLINE: ' + state.onlineCount;
