@@ -6,7 +6,12 @@ const geoip = require('geoip-lite');
 
 const app = express();
 app.set('trust proxy', true);
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(__dirname));
+app.get('/', (req, res) => {
+  const pubIndex = path.join(__dirname, 'public', 'index.html');
+  const rootIndex = path.join(__dirname, 'index.html');
+  res.sendFile(require('fs').existsSync(pubIndex) ? pubIndex : rootIndex);
+});
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
