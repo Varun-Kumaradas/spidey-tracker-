@@ -1611,46 +1611,54 @@
       margin-top: 1px;
     }
 
-    .btn-google {
-      width: 100%;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 800;
-      letter-spacing: 0.05em;
-      padding: 10px 14px;
-      background: #ffffff;
-      color: #161616;
-      border: 2px solid var(--ink);
-      box-shadow: inset 0 -3px 0 #d4d8e0, 3px 3px 0 var(--ink);
+    .btn-voice-hold {
+      font-family: var(--font-pixel);
+      font-size: 8px;
+      padding: 10px 12px;
+      border: 2px solid var(--accent);
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
       cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+      white-space: nowrap;
+      transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-voice-hold:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-voice-hold.recording {
+      background: rgba(255, 77, 109, 0.25);
+      border-color: var(--danger);
+      color: #fff;
+      box-shadow: 0 0 12px rgba(255, 77, 109, 0.55);
+      transform: scale(0.98);
+    }
+
+    .voice-note-wrap {
       display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      text-transform: uppercase;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 210px;
     }
 
-    .btn-google:hover {
-      background: #f3f6fc;
-      transform: translate(-1px, -1px);
+    .voice-note-meta {
+      font-family: var(--font-pixel);
+      font-size: 8px;
+      color: var(--accent);
+      letter-spacing: 0.4px;
     }
 
-    .btn-google:active {
-      transform: translate(2px, 2px);
-      box-shadow: inset 0 -1px 0 #d4d8e0;
-    }
-
-    .google-g {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 20px;
-      height: 20px;
-      background: #4285f4;
-      color: #ffffff;
-      font-weight: 900;
-      font-size: 13px;
-      border: 1px solid var(--ink);
+    .voice-audio {
+      width: 220px;
+      max-width: 100%;
+      height: 32px;
+      outline: none;
     }
 
     .resp-badge-img {
@@ -2076,10 +2084,8 @@
               <button class="btn btn-sm" id="redetectBtn" type="button">RETRY IP</button>
             </div>
             <div class="card-meta" id="myIntroDisplay" style="color:var(--text);">INTRO: ---</div>
-            <div class="card-meta" id="myGoogleBadge" style="color:var(--accent);">GOOGLE: ---</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
               <button class="btn btn-sm btn-primary" id="changeAvatarBtn" type="button">CHANGE AVATAR</button>
-              <button class="btn btn-sm btn-danger" id="signOutBtn" type="button">SIGN OUT</button>
             </div>
           </div>
 
@@ -2207,21 +2213,7 @@
           <button class="btn btn-sm hidden-btn" id="backToSavedListBtn" type="button">← ALL CHATS</button>
         </div>
       </div>
-      <div class="voice-comms-bar hidden" id="voiceCommsBar">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <div class="voice-wave" aria-hidden="true">
-            <span style="animation-delay:0s;"></span>
-            <span style="animation-delay:0.15s;"></span>
-            <span style="animation-delay:0.3s;"></span>
-            <span style="animation-delay:0.45s;"></span>
-          </div>
-          <span id="voiceStatusLabel">VOICE LINK: LIVE (00:00)</span>
-        </div>
-        <div class="topbar-controls">
-          <button class="btn btn-sm" id="muteMicBtn" type="button">MIC: ON</button>
-          <button class="btn btn-sm btn-danger" id="endVoiceBtn" type="button">END VOICE</button>
-        </div>
-      </div>
+
       <div class="chat-log" id="chatLog" aria-live="polite"></div>
       <div class="typing-row" id="typingRow">
         <img class="spidey-sense-icon" id="spideySenseIcon" src="data:image/png;base64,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" alt="Spidey Sense Typing" />
@@ -2279,7 +2271,6 @@
         <div class="action-left">
           <button class="btn btn-primary" id="matchBtn" type="button">FIND SPIDEY</button>
           <button class="btn btn-save hidden-btn" id="saveChatBtn" type="button" disabled>SAVE CHAT</button>
-          <button class="btn btn-primary hidden-btn" id="voiceChatBtn" type="button">VOICE CHAT</button>
           <button class="btn btn-danger" id="disconnectBtn" type="button" disabled>END CHAT</button>
         </div>
         <div class="action-right">
@@ -2296,36 +2287,13 @@
           autocomplete="off"
           disabled
         />
+        <button class="btn btn-voice-hold" id="voiceRecordBtn" type="button" disabled title="Press and hold to record voice, release to send">HOLD MIC</button>
         <button class="btn btn-primary" id="sendBtn" type="submit" disabled>SEND</button>
       </form>
     </footer>
   </div>
 
-  <!-- Google Login Gate Modal (Required Before Profile Creation) -->
-  <div class="modal-backdrop hidden" id="googleLoginModal" role="dialog" aria-modal="true" aria-labelledby="googleLoginTitle">
-    <div class="modal-panel" style="max-width:400px;">
-      <div class="modal-header">
-        <span class="modal-title" id="googleLoginTitle">GOOGLE LOGIN REQUIRED</span>
-        <span class="pill">AUTH GATE</span>
-      </div>
-      <div class="settings-list">
-        <div class="card-meta" style="color:var(--text);line-height:1.5;">
-          Sign in with your Google account to create your Spidey profile. Your email stays private and is never shown to other Spideys.
-        </div>
-        <div class="modal-name-box">
-          <label class="modal-name-label" for="googleNameInput">GOOGLE ACCOUNT NAME</label>
-          <input class="text-input" id="googleNameInput" type="text" maxlength="24" placeholder="e.g. Peter Parker" autocomplete="name" />
-          <label class="modal-name-label" for="googleEmailInput" style="margin-top:4px;">GOOGLE ACCOUNT EMAIL</label>
-          <input class="text-input" id="googleEmailInput" type="email" placeholder="you@gmail.com" autocomplete="email" />
-        </div>
-        <div id="googleLoginErr" class="card-meta" style="color:var(--danger);min-height:14px;"></div>
-        <button class="btn-google" id="googleSignInBtn" type="button">
-          <span class="google-g">G</span>
-          <span>SIGN IN WITH GOOGLE</span>
-        </button>
-      </div>
-    </div>
-  </div>
+
 
   <!-- Entry Avatar Selection Modal -->
   <div class="modal-backdrop hidden" id="avatarModal" role="dialog" aria-modal="true" aria-labelledby="avatarModalTitle">
@@ -2495,8 +2463,6 @@
         sfx: true,
         theme: 'crt',
         myAvatarId: 0,
-        googleName: '',
-        googleEmail: '',
         hasGreatPowerBadge: false,
         myName: '',
         myIntro: '',
@@ -2525,10 +2491,13 @@
         activeProfileEntry: null,
         showingChatList: false,
         inSavedChatMode: false,
-        voiceActive: false,
-        micMuted: false,
-        voiceSeconds: 0,
-        voiceTimer: null,
+        isRecordingVoice: false,
+        voiceRecStart: 0,
+        voiceRecTimer: null,
+        mediaRecorder: null,
+        mediaStream: null,
+        voiceChunks: [],
+        voiceCancelled: false,
         toastTimer: null,
         alwaysOnline: false,
         gpsWatchId: null,
@@ -2579,15 +2548,8 @@
         enterMultiverseBtn: document.getElementById('enterMultiverseBtn'),
         welcomeSoundOnBtn: document.getElementById('welcomeSoundOnBtn'),
         welcomeSoundOffBtn: document.getElementById('welcomeSoundOffBtn'),
-        googleLoginModal: document.getElementById('googleLoginModal'),
-        googleNameInput: document.getElementById('googleNameInput'),
-        googleEmailInput: document.getElementById('googleEmailInput'),
         myRespBadge: document.getElementById('myRespBadge'),
         profileModalBadge: document.getElementById('profileModalBadge'),
-        googleLoginErr: document.getElementById('googleLoginErr'),
-        googleSignInBtn: document.getElementById('googleSignInBtn'),
-        myGoogleBadge: document.getElementById('myGoogleBadge'),
-        signOutBtn: document.getElementById('signOutBtn'),
         avatarModal: document.getElementById('avatarModal'),
         avatarGrid: document.getElementById('avatarGrid'),
         selectedAvatarLabel: document.getElementById('selectedAvatarLabel'),
@@ -2625,11 +2587,7 @@
         mapZoomOutBtn: document.getElementById('mapZoomOutBtn'),
         gpsBtn: document.getElementById('gpsBtn'),
         centerLocBtn: document.getElementById('centerLocBtn'),
-        voiceChatBtn: document.getElementById('voiceChatBtn'),
-        voiceCommsBar: document.getElementById('voiceCommsBar'),
-        voiceStatusLabel: document.getElementById('voiceStatusLabel'),
-        muteMicBtn: document.getElementById('muteMicBtn'),
-        endVoiceBtn: document.getElementById('endVoiceBtn'),
+        voiceRecordBtn: document.getElementById('voiceRecordBtn'),
         notifLogBtn: document.getElementById('notifLogBtn'),
         notifHistoryModal: document.getElementById('notifHistoryModal'),
         notifHistoryList: document.getElementById('notifHistoryList'),
@@ -2813,6 +2771,64 @@
         bubble.className = 'msg-bubble';
         bubble.textContent = text;
 
+        wrap.appendChild(meta);
+        wrap.appendChild(bubble);
+        el.chatLog.appendChild(wrap);
+        el.chatLog.scrollTop = el.chatLog.scrollHeight;
+      }
+
+      function appendVoiceMessage(senderType, label, audioData, durationSec, skipRecord, isSeen, msgTime) {
+        const timeStr = msgTime || nowTime();
+        const seenState = Boolean(isSeen);
+        const dur = Math.max(1, Math.round(Number(durationSec) || 1));
+        const durLabel = formatVoiceTime(dur);
+        if (!skipRecord) {
+          state.currentMessages.push({
+            senderType,
+            label,
+            text: '🎤 Voice note (' + durLabel + ')',
+            audioData,
+            duration: dur,
+            time: timeStr,
+            seen: seenState
+          });
+          syncActiveSavedChat();
+        }
+        const wrap = document.createElement('div');
+        wrap.className = 'msg ' + senderType;
+        if (senderType === 'me') {
+          wrap.dataset.seen = seenState ? 'true' : 'false';
+        }
+
+        const meta = document.createElement('div');
+        meta.className = 'msg-meta';
+        const metaText = document.createElement('span');
+        metaText.textContent = '[' + timeStr + '] ' + label;
+        meta.appendChild(metaText);
+
+        if (senderType === 'me') {
+          const icon = document.createElement('img');
+          icon.className = 'seen-icon';
+          icon.src = seenState ? SEEN_ICONS.seen : SEEN_ICONS.unseen;
+          icon.dataset.status = seenState ? 'seen' : 'unseen';
+          icon.title = seenState ? 'Seen' : 'Unseen';
+          icon.alt = seenState ? 'Seen' : 'Unseen';
+          meta.appendChild(icon);
+        }
+
+        const bubble = document.createElement('div');
+        bubble.className = 'msg-bubble voice-note-wrap';
+        const vMeta = document.createElement('div');
+        vMeta.className = 'voice-note-meta';
+        vMeta.textContent = '🎤 VOICE NOTE (' + durLabel + ')';
+        const audio = document.createElement('audio');
+        audio.className = 'voice-audio';
+        audio.controls = true;
+        audio.preload = 'metadata';
+        audio.src = audioData;
+
+        bubble.appendChild(vMeta);
+        bubble.appendChild(audio);
         wrap.appendChild(meta);
         wrap.appendChild(bubble);
         el.chatLog.appendChild(wrap);
@@ -3029,11 +3045,63 @@
               if (state.inSavedChatMode && state.status === 'connected') {
                 appendSystem((state.partnerName || 'SPIDEY') + ' IS OFFLINE RIGHT NOW — MESSAGE QUEUED FOR DELIVERY.');
               }
-            } else if (msg.type === 'voice_start' && state.mode === 'live') {
-              appendSystem((state.partnerName || state.partnerHandle) + ' STARTED VOICE CHAT.');
-            } else if (msg.type === 'voice_end' && state.mode === 'live') {
-              stopVoiceChat(true);
-              appendSystem((state.partnerName || state.partnerHandle) + ' ENDED VOICE CHAT.');
+            } else if (msg.type === 'voice_note' && state.mode === 'live' && state.status === 'connected' && msg.audioData) {
+              setTyping('');
+              playTone(660, 0.06, 'square');
+              const senderLabel = (state.currentChatSaved && state.partnerName ? state.partnerName : 'SPIDEY') + ' (' + (state.partnerCountryCode || state.partnerCountry) + ')';
+              appendVoiceMessage('stranger', senderLabel, msg.audioData, msg.duration || 1);
+              triggerAlert('voice', (state.currentChatSaved && state.partnerName ? state.partnerName : 'Spidey') + ' sent a voice note');
+              if (liveWs && liveWs.readyState === 1) liveWs.send(JSON.stringify({ type: 'seen' }));
+            } else if (msg.type === 'direct_voice_note' && msg.audioData) {
+              const code = (msg.country && msg.country.code) || '??';
+              const cName = (msg.country && msg.country.name) || 'UNKNOWN';
+              let entry = findSavedChatForSender(msg.fromClientId, msg.fromHandle, msg.fromName);
+              if (!entry) {
+                entry = {
+                  id: 'chat_' + Date.now() + '_' + Math.random().toString(16).slice(2, 6),
+                  partnerClientId: msg.fromClientId || '',
+                  partnerHandle: msg.fromHandle || 'SPIDEY',
+                  partnerName: msg.fromName || msg.fromHandle || 'SPIDEY',
+                  partnerIntro: msg.intro || 'Exploring the multiverse anonymously.',
+                  partnerHasBadge: Boolean(msg.badge),
+                  partnerCountry: cName,
+                  partnerCountryCode: code,
+                  partnerAvatarId: typeof msg.avatarId === 'number' ? msg.avatarId : 0,
+                  personaIndex: 0,
+                  online: true,
+                  messages: [],
+                  updatedAt: nowTime()
+                };
+                state.savedChats.unshift(entry);
+              }
+              const isViewingThisSaved = state.inSavedChatMode && state.status === 'connected' && (
+                (msg.fromClientId && state.partnerClientId === msg.fromClientId) ||
+                state.currentChatId === entry.id
+              );
+              if (isViewingThisSaved) {
+                setTyping('');
+                playTone(660, 0.06, 'square');
+                appendVoiceMessage('stranger', (entry.partnerName || 'SPIDEY') + ' (' + code + ')', msg.audioData, msg.duration || 1);
+                if (liveWs && liveWs.readyState === 1 && entry.partnerClientId) {
+                  liveWs.send(JSON.stringify({ type: 'direct_seen', toClientId: entry.partnerClientId, toHandle: entry.partnerHandle }));
+                }
+              } else {
+                const durLabel = formatVoiceTime(Math.max(1, Math.round(Number(msg.duration) || 1)));
+                entry.messages = entry.messages || [];
+                entry.messages.push({
+                  senderType: 'stranger',
+                  label: (entry.partnerName || 'SPIDEY') + ' (' + code + ')',
+                  text: '🎤 Voice note (' + durLabel + ')',
+                  audioData: msg.audioData,
+                  duration: msg.duration || 1,
+                  seen: false,
+                  time: nowTime()
+                });
+                persistSavedChats();
+                renderChatList();
+                playTone(660, 0.06, 'square');
+              }
+              triggerAlert('voice', (entry.partnerName || 'Spidey') + ' sent a voice note', entry.id);
             } else if (msg.type === 'partner_left' && state.mode === 'live' && state.status === 'connected') {
               if (!state.inSavedChatMode) endChat(true);
             } else if (msg.type === 'proximity_match' && state.alwaysOnline) {
@@ -3105,11 +3173,13 @@
                 lng: msg.lng,
                 savedNames: msg.savedNames
               });
-            } else if (msg.type === 'VOICE_START' && msg.to === state.myHandle && state.status === 'connected' && msg.from === state.partnerHandle) {
-              appendSystem((state.partnerName || state.partnerHandle) + ' STARTED VOICE CHAT.');
-            } else if (msg.type === 'VOICE_END' && msg.to === state.myHandle && state.status === 'connected' && msg.from === state.partnerHandle) {
-              stopVoiceChat(true);
-              appendSystem((state.partnerName || state.partnerHandle) + ' ENDED VOICE CHAT.');
+            } else if (msg.type === 'VOICE_NOTE' && msg.to === state.myHandle && state.status === 'connected' && msg.from === state.partnerHandle && msg.audioData) {
+              setTyping('');
+              playTone(660, 0.06, 'square');
+              const senderLabel = (state.currentChatSaved && state.partnerName ? state.partnerName : 'SPIDEY') + ' (' + (state.partnerCountryCode || state.partnerCountry) + ')';
+              appendVoiceMessage('stranger', senderLabel, msg.audioData, msg.duration || 1);
+              triggerAlert('voice', (state.currentChatSaved && state.partnerName ? state.partnerName : 'Spidey') + ' sent a voice note');
+              if (channel) channel.postMessage({ type: 'SEEN', from: state.myHandle, to: state.partnerHandle });
             } else if (msg.type === 'UNVEIL' && msg.to === state.myHandle && state.status === 'connected' && msg.from === state.partnerHandle) {
               state.partnerName = msg.name || state.partnerHandle;
               if (msg.intro) state.partnerIntro = msg.intro;
@@ -3181,6 +3251,7 @@
           el.msgInput.disabled = true;
           el.msgInput.placeholder = 'Click FIND SPIDEY to connect...';
           el.sendBtn.disabled = true;
+          el.voiceRecordBtn.disabled = true;
         } else if (state.status === 'searching') {
           el.partnerCard.classList.remove('is-connected');
           el.partnerStatusBadge.textContent = 'SEARCHING';
@@ -3199,6 +3270,7 @@
           el.disconnectBtn.disabled = false;
           el.msgInput.disabled = true;
           el.sendBtn.disabled = true;
+          el.voiceRecordBtn.disabled = true;
         } else if (state.status === 'connected') {
           el.partnerCard.classList.add('is-connected');
           el.partnerStatusBadge.textContent = state.currentChatSaved ? 'UNVEILED' : 'CONNECTED';
@@ -3219,8 +3291,9 @@
           el.saveChatBtn.textContent = state.currentChatSaved ? 'SAVED' : 'SAVE CHAT';
           el.disconnectBtn.disabled = false;
           el.msgInput.disabled = false;
-          el.msgInput.placeholder = 'Type a message and press Enter...';
+          el.msgInput.placeholder = 'Type a message or hold MIC to send voice...';
           el.sendBtn.disabled = false;
+          el.voiceRecordBtn.disabled = false;
         }
         applyChatModeButtons();
       }
@@ -3319,7 +3392,7 @@
 
       function endChat(remoteEnded) {
         clearTimers();
-        stopVoiceChat(true);
+        cancelHoldVoiceRecord();
         if (state.status === 'connected' && !remoteEnded && state.mode === 'live' && liveWs && liveWs.readyState === 1) {
           liveWs.send(JSON.stringify({ type: 'leave' }));
         }
@@ -3540,7 +3613,6 @@
         const savedMode = state.inSavedChatMode;
         el.matchBtn.classList.toggle('hidden-btn', savedMode);
         el.saveChatBtn.classList.toggle('hidden-btn', savedMode || state.status !== 'connected');
-        el.voiceChatBtn.classList.toggle('hidden-btn', !(state.status === 'connected' && state.currentChatSaved));
         el.backToSavedListBtn.classList.toggle('hidden-btn', !savedMode);
       }
 
@@ -3655,7 +3727,11 @@
         el.chatLog.innerHTML = '';
         appendSystem('RESUMED SAVED CHAT WITH ' + entry.partnerName + ' (' + entry.partnerCountry + ')');
         state.currentMessages.forEach((m) => {
-          appendMessage(m.senderType, m.label, m.text, true, m.seen, m.time);
+          if (m.audioData) {
+            appendVoiceMessage(m.senderType, m.label, m.audioData, m.duration || 1, true, m.seen, m.time);
+          } else {
+            appendMessage(m.senderType, m.label, m.text, true, m.seen, m.time);
+          }
         });
         showSavedThreadView();
         renderCards();
@@ -3886,20 +3962,46 @@
         }
       });
 
+      function saveDeviceProfile() {
+        try {
+          localStorage.setItem('spidey_profile_v1', JSON.stringify({
+            avatarId: state.myAvatarId,
+            name: state.myName,
+            intro: state.myIntro
+          }));
+          state.hasSavedProfile = true;
+        } catch (_) {}
+      }
+
+      function loadDeviceProfile() {
+        try {
+          const raw = localStorage.getItem('spidey_profile_v1');
+          if (!raw) return false;
+          const p = JSON.parse(raw);
+          if (p && typeof p.name === 'string' && p.name.trim()) {
+            state.myAvatarId = typeof p.avatarId === 'number' ? p.avatarId : 0;
+            state.myName = p.name.trim().toUpperCase();
+            state.myIntro = (p.intro || 'Friendly Spidey swinging through the multiverse.').trim();
+            state.hasSavedProfile = true;
+            el.userNameInput.value = state.myName;
+            el.userIntroInput.value = state.myIntro;
+            const wc = state.myIntro.split(/\s+/).filter(Boolean).length;
+            el.introWordCount.textContent = Math.min(10, wc) + ' / 10 WORDS';
+            return true;
+          }
+        } catch (_) {}
+        return false;
+      }
+
       el.changeAvatarBtn.addEventListener('click', function () {
         el.myAvatarWrap.classList.remove('is-open');
+        el.userNameInput.value = state.myName || '';
+        el.userIntroInput.value = state.myIntro || '';
+        const wc = (state.myIntro || '').trim().split(/\s+/).filter(Boolean).length;
+        el.introWordCount.textContent = Math.min(10, wc) + ' / 10 WORDS';
         renderAvatarPicker();
         el.avatarModal.classList.remove('hidden');
         el.userNameInput.focus();
-      });
-
-      [el.googleNameInput, el.googleEmailInput].forEach((inp) => {
-        inp.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            el.googleSignInBtn.click();
-          }
-        });
       });
 
       [el.userNameInput, el.userIntroInput].forEach((inp) => {
@@ -3934,40 +4036,16 @@
         el.welcomeScreen.classList.add('is-leaving');
         setTimeout(function () {
           el.welcomeScreen.classList.add('hidden');
-          el.googleLoginErr.textContent = '';
-          el.googleLoginModal.classList.remove('hidden');
-          el.googleEmailInput.focus();
+          if (state.hasSavedProfile && state.myName) {
+            registerLiveClient();
+            renderCards();
+            showHomeView();
+          } else {
+            renderAvatarPicker();
+            el.avatarModal.classList.remove('hidden');
+            el.userNameInput.focus();
+          }
         }, 420);
-      });
-
-      el.googleSignInBtn.addEventListener('click', function () {
-        const email = el.googleEmailInput.value.trim();
-        const gName = el.googleNameInput.value.trim();
-        if (!email || !email.includes('@')) {
-          el.googleLoginErr.textContent = 'Please enter a valid Google email to continue.';
-          playTone(300, 0.08, 'sawtooth');
-          return;
-        }
-        state.googleName = (gName || email.split('@')[0]).toUpperCase();
-        state.googleEmail = email;
-        el.myGoogleBadge.textContent = 'GOOGLE: ' + email;
-        el.googleLoginErr.textContent = '';
-        playTone(880, 0.07, 'square');
-        el.googleLoginModal.classList.add('hidden');
-        el.avatarModal.classList.remove('hidden');
-      });
-
-      el.signOutBtn.addEventListener('click', function () {
-        state.googleName = '';
-        state.googleEmail = '';
-        state.hasGreatPowerBadge = false;
-        el.myGoogleBadge.textContent = 'GOOGLE: ---';
-        el.myAvatarWrap.classList.remove('is-open');
-        if (state.status === 'connected') endChat(false);
-        el.googleNameInput.value = '';
-        el.googleEmailInput.value = '';
-        el.googleLoginModal.classList.remove('hidden');
-        playTone(360, 0.07, 'square');
       });
 
       function clampToTenWords(str) {
@@ -3987,16 +4065,19 @@
         const entered = el.userNameInput.value.trim().toUpperCase();
         const introWords = clampToTenWords(el.userIntroInput.value);
         state.myName = entered || ('AGENT-' + state.myHandle.slice(-4));
-        registerLiveClient();
-        state.hasGreatPowerBadge = Boolean(state.googleName && state.myName && state.googleName === state.myName);
+        state.hasGreatPowerBadge = false;
         state.myIntro = introWords.join(' ') || 'Friendly Spidey swinging through the multiverse.';
+        saveDeviceProfile();
+        registerLiveClient();
         playTone(880, 0.07, 'square');
         el.avatarModal.classList.add('hidden');
         renderCards();
         showHomeView();
       });
 
+      loadDeviceProfile();
       renderAvatarPicker();
+      renderCards();
 
       // --- 3D Retro Spidey Sightings Globe (D3 + TopoJSON) ---
       const COUNTRY_COORDS = {
@@ -4496,72 +4577,193 @@
         else renderGlobe();
       });
 
-      // --- Voice Chat (Available After Saving Chat) ---
+      // --- Press-and-Hold Voice Chat (Record & Release to Send in Chat) ---
       function formatVoiceTime(sec) {
         const m = String(Math.floor(sec / 60)).padStart(2, '0');
         const s = String(sec % 60).padStart(2, '0');
         return m + ':' + s;
       }
 
-      function stopVoiceChat(silent) {
-        clearInterval(state.voiceTimer);
-        state.voiceTimer = null;
-        if (state.voiceActive && !silent) {
-          playTone(340, 0.08, 'sawtooth');
-          appendSystem('VOICE CHAT ENDED.');
-        }
-        state.voiceActive = false;
-        state.voiceSeconds = 0;
-        el.voiceCommsBar.classList.add('hidden');
-        el.voiceChatBtn.textContent = 'VOICE CHAT';
-        if (state.mode === 'tab' && channel && state.partnerHandle && !silent) {
-          channel.postMessage({ type: 'VOICE_END', from: state.myHandle, to: state.partnerHandle });
+      function sendRecordedVoiceNote(audioData, durationSec) {
+        if (state.status !== 'connected' || !audioData) return;
+        const myLabel = 'YOU (' + (state.myCountryCode || state.myCountry) + ')';
+        playTone(720, 0.05, 'square');
+        appendVoiceMessage('me', myLabel, audioData, durationSec);
+
+        if (state.inSavedChatMode) {
+          if (state.mode === 'live' && liveWs && liveWs.readyState === 1 && (state.partnerClientId || state.partnerHandle)) {
+            liveWs.send(JSON.stringify({
+              type: 'direct_voice_note',
+              toClientId: state.partnerClientId || '',
+              toHandle: state.partnerHandle || '',
+              fromName: state.myName || state.myHandle,
+              audioData: audioData,
+              duration: durationSec
+            }));
+          } else if (state.mode === 'tab' && channel && state.partnerHandle) {
+            channel.postMessage({
+              type: 'VOICE_NOTE',
+              from: state.myHandle,
+              to: state.partnerHandle,
+              audioData: audioData,
+              duration: durationSec
+            });
+          } else if (state.partnerPersona) {
+            setTimeout(() => {
+              if (state.status !== 'connected') return;
+              markOutgoingMessagesSeen();
+              setTyping('SPIDEY IS TYPING...');
+              setTimeout(() => {
+                if (state.status !== 'connected') return;
+                setTyping('');
+                const reply = 'Loud and clear! Nice voice note.';
+                playTone(660, 0.06, 'square');
+                appendMessage('stranger', (state.partnerName || 'SPIDEY') + ' (' + state.partnerCountryCode + ')', reply);
+              }, 900);
+            }, 400);
+          }
+        } else if (state.mode === 'live' && liveWs && liveWs.readyState === 1) {
+          liveWs.send(JSON.stringify({
+            type: 'voice_note',
+            audioData: audioData,
+            duration: durationSec
+          }));
+        } else if (state.mode === 'tab' && channel && state.partnerHandle) {
+          channel.postMessage({
+            type: 'VOICE_NOTE',
+            from: state.myHandle,
+            to: state.partnerHandle,
+            audioData: audioData,
+            duration: durationSec
+          });
+        } else if (state.mode === 'auto' && state.partnerPersona) {
+          setTimeout(() => {
+            if (state.status !== 'connected') return;
+            markOutgoingMessagesSeen();
+            setTyping('SPIDEY IS TYPING...');
+            setTimeout(() => {
+              if (state.status !== 'connected') return;
+              setTyping('');
+              const reply = 'Got your voice message loud and clear!';
+              playTone(660, 0.06, 'square');
+              appendMessage('stranger', 'SPIDEY (' + state.partnerCountryCode + ')', reply);
+            }, 900);
+          }, 400);
         }
       }
 
-      function startVoiceChat() {
-        if (state.status !== 'connected' || !state.currentChatSaved) return;
-        if (state.voiceActive) {
-          stopVoiceChat(false);
+      function cleanupVoiceStream() {
+        clearInterval(state.voiceRecTimer);
+        state.voiceRecTimer = null;
+        if (state.mediaStream) {
+          state.mediaStream.getTracks().forEach((t) => t.stop());
+          state.mediaStream = null;
+        }
+        state.mediaRecorder = null;
+        state.isRecordingVoice = false;
+        el.voiceRecordBtn.classList.remove('recording');
+        el.voiceRecordBtn.textContent = 'HOLD MIC';
+        setTyping('');
+      }
+
+      function cancelHoldVoiceRecord() {
+        state.voiceCancelled = true;
+        if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+          try { state.mediaRecorder.stop(); } catch (_) {}
+        }
+        cleanupVoiceStream();
+      }
+
+      async function startHoldVoiceRecord(e) {
+        if (e) e.preventDefault();
+        if (state.status !== 'connected' || state.isRecordingVoice) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+          appendSystem('VOICE RECORDING IS NOT SUPPORTED IN THIS BROWSER.');
           return;
         }
-        state.voiceActive = true;
-        state.voiceSeconds = 0;
-        state.micMuted = false;
-        el.muteMicBtn.textContent = 'MIC: ON';
-        el.voiceStatusLabel.textContent = 'VOICE LINK: LIVE (00:00)';
-        el.voiceCommsBar.classList.remove('hidden');
-        el.voiceChatBtn.textContent = 'VOICE ACTIVE';
-        playTone(660, 0.06, 'square');
-        setTimeout(() => playTone(990, 0.08, 'square'), 70);
-        appendSystem('VOICE CHAT CONNECTED WITH ' + (state.partnerName || state.partnerHandle) + '.');
-        triggerAlert('voice', 'Voice link active with ' + (state.partnerName || state.partnerHandle));
+        state.voiceCancelled = false;
+        state.isRecordingVoice = true;
+        state.voiceChunks = [];
+        state.voiceRecStart = Date.now();
+        el.voiceRecordBtn.classList.add('recording');
+        el.voiceRecordBtn.textContent = 'REC 00:00';
+        setTyping('RECORDING VOICE... RELEASE TO SEND');
 
-        if (state.mode === 'live' && liveWs && liveWs.readyState === 1) {
-          liveWs.send(JSON.stringify({ type: 'chat', text: text }));
-        } else if (state.mode === 'tab' && channel && state.partnerHandle) {
-          channel.postMessage({ type: 'VOICE_START', from: state.myHandle, to: state.partnerHandle });
-        } else if (state.sfx && 'speechSynthesis' in window) {
-          try {
-            const utter = new SpeechSynthesisUtterance('Hey, voice link is live! Nice to hear you.');
-            utter.rate = 1.05;
-            window.speechSynthesis.speak(utter);
-          } catch (_) {}
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          if (!state.isRecordingVoice || state.voiceCancelled) {
+            stream.getTracks().forEach((t) => t.stop());
+            cleanupVoiceStream();
+            return;
+          }
+          state.mediaStream = stream;
+          const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+            ? 'audio/webm;codecs=opus'
+            : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+          const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+          state.mediaRecorder = recorder;
+
+          recorder.ondataavailable = function (ev) {
+            if (ev.data && ev.data.size > 0) state.voiceChunks.push(ev.data);
+          };
+
+          recorder.onstop = function () {
+            const elapsedSec = Math.max(1, Math.round((Date.now() - state.voiceRecStart) / 1000));
+            const wasCancelled = state.voiceCancelled || (Date.now() - state.voiceRecStart < 350);
+            const chunks = state.voiceChunks.slice();
+            const recMime = recorder.mimeType || 'audio/webm';
+            cleanupVoiceStream();
+            if (wasCancelled || !chunks.length) {
+              if (!state.voiceCancelled) appendSystem('HOLD LONGER TO RECORD A VOICE MESSAGE.');
+              return;
+            }
+            const blob = new Blob(chunks, { type: recMime });
+            if (blob.size > 1100000) {
+              appendSystem('VOICE MESSAGE TOO LONG — KEEP CLIPS UNDER 30 SECONDS.');
+              return;
+            }
+            const reader = new FileReader();
+            reader.onloadend = function () {
+              if (typeof reader.result === 'string') {
+                sendRecordedVoiceNote(reader.result, elapsedSec);
+              }
+            };
+            reader.readAsDataURL(blob);
+          };
+
+          recorder.start(200);
+          playTone(580, 0.04, 'square');
+          state.voiceRecTimer = setInterval(function () {
+            const sec = Math.floor((Date.now() - state.voiceRecStart) / 1000);
+            el.voiceRecordBtn.textContent = 'REC ' + formatVoiceTime(sec);
+            if (sec >= 30) {
+              stopHoldVoiceRecord();
+            }
+          }, 250);
+        } catch (err) {
+          cleanupVoiceStream();
+          appendSystem('MICROPHONE ACCESS DENIED OR UNAVAILABLE.');
         }
-
-        state.voiceTimer = setInterval(function () {
-          state.voiceSeconds += 1;
-          el.voiceStatusLabel.textContent = 'VOICE LINK: LIVE (' + formatVoiceTime(state.voiceSeconds) + ')';
-        }, 1000);
       }
 
-      el.voiceChatBtn.addEventListener('click', startVoiceChat);
-      el.endVoiceBtn.addEventListener('click', function () { stopVoiceChat(false); });
-      el.muteMicBtn.addEventListener('click', function () {
-        state.micMuted = !state.micMuted;
-        el.muteMicBtn.textContent = state.micMuted ? 'MIC: MUTED' : 'MIC: ON';
-        playTone(state.micMuted ? 380 : 620, 0.05, 'square');
+      function stopHoldVoiceRecord(e) {
+        if (e) e.preventDefault();
+        if (!state.isRecordingVoice) return;
+        if (state.mediaRecorder && state.mediaRecorder.state === 'recording') {
+          try { state.mediaRecorder.stop(); } catch (_) { cleanupVoiceStream(); }
+        } else {
+          state.voiceCancelled = true;
+          cleanupVoiceStream();
+        }
+      }
+
+      el.voiceRecordBtn.addEventListener('pointerdown', function (e) {
+        if (el.voiceRecordBtn.disabled) return;
+        try { el.voiceRecordBtn.setPointerCapture(e.pointerId); } catch (_) {}
+        startHoldVoiceRecord(e);
       });
+      el.voiceRecordBtn.addEventListener('pointerup', stopHoldVoiceRecord);
+      el.voiceRecordBtn.addEventListener('pointercancel', cancelHoldVoiceRecord);
 
       el.mapCloseCardBtn.addEventListener('click', function () {
         el.mapSightingCard.classList.add('hidden');
