@@ -2931,6 +2931,18 @@
                 appendSystem((state.partnerName || 'SPIDEY') + ' IS OFFLINE RIGHT NOW — MESSAGE QUEUED FOR DELIVERY.');
               }
 
+            } else if (msg.type === 'admin_notice' && msg.message) {
+              appendSystem('ADMIN NOTICE: ' + msg.message);
+              triggerAlert('match', 'Admin: ' + msg.message);
+            } else if (msg.type === 'kicked') {
+              if (state.status === 'connected') endChat(true);
+              appendSystem(msg.reason || 'YOU WERE REMOVED BY AN ADMIN.');
+              showToast('Removed by admin');
+            } else if (msg.type === 'banned') {
+              state.adminBanned = true;
+              if (state.status === 'connected') endChat(true);
+              appendSystem(msg.reason || 'YOU HAVE BEEN BANNED BY AN ADMIN.');
+              showToast('Banned by admin');
             } else if (msg.type === 'partner_left' && state.mode === 'live' && state.status === 'connected') {
               if (!state.inSavedChatMode) endChat(true);
             } else if (msg.type === 'proximity_match' && state.alwaysOnline) {
@@ -2946,7 +2958,11 @@
               });
             }
           };
-          liveWs.onclose = function () {
+          liveWs.onclose = function (ev) {
+            if (state.adminBanned || (ev && (ev.code === 4001 || ev.code === 4003))) {
+              if (ev && ev.code === 4003) state.adminBanned = true;
+              return;
+            }
             setTimeout(connectLiveSocket, 2500);
           };
         } catch (_) {}

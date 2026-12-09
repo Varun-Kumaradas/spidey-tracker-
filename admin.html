@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPIDEY TRACKER // ADMIN CONTROL</title>
+  <style>
+    :root {
+      --bg: #090e1a;
+      --surface: #11192c;
+      --surface-alt: #18233d;
+      --border: #2b446e;
+      --accent: #38bdf8;
+      --good: #34d399;
+      --warn: #fbbf24;
+      --danger: #fb7185;
+      --text: #f1f5f9;
+      --dim: #94a3b8;
+      --font-ui: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #13213f 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: var(--font-ui);
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      font-size: 16px;
+      color: var(--accent);
+    }
+
+    .pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+    }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+    .btn {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: var(--accent); }
+    .btn-warn { background: rgba(251, 191, 36, 0.16); border-color: var(--warn); color: var(--warn); }
+    .btn-danger { background: rgba(251, 113, 133, 0.18); border-color: var(--danger); color: var(--danger); }
+    .btn-good { background: rgba(52, 211, 153, 0.16); border-color: var(--good); color: var(--good); }
+    .btn-sm { padding: 5px 9px; font-size: 11px; }
+
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+
+    .stat-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .stat-label { font-family: var(--font-mono); font-size: 11px; color: var(--dim); }
+    .stat-val { font-size: 26px; font-weight: 800; margin-top: 4px; color: var(--text); }
+
+    .input-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .input {
+      flex: 1;
+      min-width: 220px;
+      padding: 9px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0b1220;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      outline: none;
+    }
+    .input:focus { border-color: var(--accent); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid rgba(43, 68, 110, 0.6);
+      vertical-align: middle;
+    }
+
+    th {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--dim);
+      text-transform: uppercase;
+    }
+
+    .badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+    .badge.connected { color: var(--good); border-color: var(--good); background: rgba(52, 211, 153, 0.12); }
+    .badge.searching { color: var(--warn); border-color: var(--warn); background: rgba(251, 191, 36, 0.12); }
+    .badge.idle { color: var(--dim); border-color: var(--border); }
+
+    .hidden { display: none !important; }
+    .login-box { max-width: 420px; margin: 60px auto; }
+    .err { color: var(--danger); font-family: var(--font-mono); font-size: 12px; margin-top: 8px; min-height: 16px; }
+    .muted { color: var(--dim); font-size: 12px; font-family: var(--font-mono); }
+    .table-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div id="loginCard" class="card login-box">
+      <div class="brand" style="margin-bottom:10px;">
+        <span>SPIDEY TRACKER</span>
+        <span class="pill">ADMIN PANEL</span>
+      </div>
+      <p class="muted" style="line-height:1.5;margin-top:0;">
+        Enter your server <code>ADMIN_KEY</code> to manage connected users, end chats, kick, or ban users.
+      </p>
+      <form id="loginForm" class="input-row">
+        <input id="adminKeyInput" class="input" type="password" placeholder="Admin Key (default: spidey-admin-123)" autocomplete="current-password" />
+        <button class="btn btn-primary" type="submit">UNLOCK</button>
+      </form>
+      <div id="loginErr" class="err"></div>
+    </div>
+
+    <div id="dashboard" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+      <div class="topbar">
+        <div class="brand">
+          <span>SPIDEY TRACKER // ADMIN CONTROL</span>
+          <span class="pill" id="lastSyncPill">LIVE</span>
+        </div>
+        <div class="controls">
+          <button class="btn btn-primary" id="refreshBtn" type="button">REFRESH</button>
+          <button class="btn btn-good" id="autoRefreshBtn" type="button">AUTO: ON (5S)</button>
+          <button class="btn btn-danger" id="logoutBtn" type="button">LOCK</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">ONLINE SPIDEYS</div>
+          <div class="stat-val" id="statOnline">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">ACTIVE PAIRS</div>
+          <div class="stat-val" id="statPairs">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">IN QUEUE</div>
+          <div class="stat-val" id="statQueue">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">BANNED USERS</div>
+          <div class="stat-val" id="statBanned">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--accent);margin-bottom:8px;">GLOBAL BROADCAST ANNOUNCEMENT</div>
+        <form id="broadcastForm" class="input-row">
+          <input id="broadcastInput" class="input" type="text" maxlength="300" placeholder="Send a notice to all connected Spideys..." />
+          <button class="btn btn-primary" type="submit">SEND NOTICE</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent);">CONNECTED USERS</span>
+          <span class="muted" id="actionStatus"></span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Spidey</th>
+                <th>Country</th>
+                <th>Status</th>
+                <th>Partner</th>
+                <th>Radar</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="usersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--danger);margin-bottom:10px;">BANNED DEVICES &amp; IPS</div>
+        <div id="bannedList" class="muted">No banned users.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const AVATAR_NAMES = ['HOMECOMING','CLASSIC','SYMBIOTE','2099','STARK','MILES','SCARLET','KAINE','IRON SPIDER','GHOST','NOIR','SUPERIOR'];
+      let adminKey = sessionStorage.getItem('spidey_admin_key') || '';
+      let autoRefresh = true;
+      let timer = null;
+
+      const el = {
+        loginCard: document.getElementById('loginCard'),
+        loginForm: document.getElementById('loginForm'),
+        adminKeyInput: document.getElementById('adminKeyInput'),
+        loginErr: document.getElementById('loginErr'),
+        dashboard: document.getElementById('dashboard'),
+        lastSyncPill: document.getElementById('lastSyncPill'),
+        refreshBtn: document.getElementById('refreshBtn'),
+        autoRefreshBtn: document.getElementById('autoRefreshBtn'),
+        logoutBtn: document.getElementById('logoutBtn'),
+        statOnline: document.getElementById('statOnline'),
+        statPairs: document.getElementById('statPairs'),
+        statQueue: document.getElementById('statQueue'),
+        statBanned: document.getElementById('statBanned'),
+        broadcastForm: document.getElementById('broadcastForm'),
+        broadcastInput: document.getElementById('broadcastInput'),
+        usersTbody: document.getElementById('usersTbody'),
+        bannedList: document.getElementById('bannedList'),
+        actionStatus: document.getElementById('actionStatus')
+      };
+
+      async function api(path, method = 'GET', body = null) {
+        const opts = {
+          method,
+          headers: { 'x-admin-key': adminKey }
+        };
+        if (body !== null) {
+          opts.headers['Content-Type'] = 'application/json';
+          opts.body = JSON.stringify(body);
+        }
+        const res = await fetch(path, opts);
+        if (res.status === 401) throw new Error('UNAUTHORIZED');
+        return res.json();
+      }
+
+      function esc(str) {
+        return String(str || '').replace(/[&<>"']/g, (c) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[c]);
+      }
+
+      async function loadOverview() {
+        try {
+          const data = await api('/api/admin/overview');
+          el.loginCard.classList.add('hidden');
+          el.dashboard.classList.remove('hidden');
+          el.statOnline.textContent = data.onlineCount;
+          el.statPairs.textContent = data.activePairs;
+          el.statQueue.textContent = data.waitingInQueue;
+          const totalBanned = (data.bannedClients || []).length + (data.bannedIps || []).length;
+          el.statBanned.textContent = totalBanned;
+          el.lastSyncPill.textContent = 'SYNCED ' + new Date().toLocaleTimeString();
+
+          if (!data.users || !data.users.length) {
+            el.usersTbody.innerHTML = '<tr><td colspan="6" class="muted">No users currently connected.</td></tr>';
+          } else {
+            el.usersTbody.innerHTML = data.users.map((u) => {
+              const displayName = u.name ? `${esc(u.name)} <span class="muted">(${esc(u.handle)})</span>` : esc(u.handle);
+              const suit = AVATAR_NAMES[u.avatarId] || 'CLASSIC';
+              const cLabel = u.country && u.country.name ? `${esc(u.country.code)} ${esc(u.country.name)}` : 'UNKNOWN';
+              return `
+                <tr>
+                  <td>
+                    <div><strong>${displayName}</strong></div>
+                    <div class="muted">${esc(suit)} · ${esc(u.clientId || 'no-id')}</div>
+                  </td>
+                  <td>${cLabel}</td>
+                  <td><span class="badge ${esc(u.status)}">${esc(u.status.toUpperCase())}</span></td>
+                  <td class="muted">${esc(u.partnerHandle || '---')}</td>
+                  <td class="muted">${u.radarActive ? 'ON' : 'OFF'}</td>
+                  <td>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                      ${u.status === 'connected' ? `<button class="btn btn-sm btn-warn" onclick="adminAct('/api/admin/unpair', {sessionId:'${esc(u.sessionId)}'}, 'Chat ended')">END CHAT</button>` : ''}
+                      <button class="btn btn-sm btn-warn" onclick="adminAct('/api/admin/kick', {sessionId:'${esc(u.sessionId)}'}, 'User removed')">REMOVE</button>
+                      <button class="btn btn-sm btn-danger" onclick="adminAct('/api/admin/ban', {sessionId:'${esc(u.sessionId)}', banIp:true}, 'User banned')">BAN</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('');
+          }
+
+          const bannedAll = [
+            ...(data.bannedClients || []).map((id) => ({ label: 'DEVICE: ' + id, val: id })),
+            ...(data.bannedIps || []).map((ip) => ({ label: 'IP: ' + ip, val: ip }))
+          ];
+          if (!bannedAll.length) {
+            el.bannedList.innerHTML = 'No banned users.';
+          } else {
+            el.bannedList.innerHTML = bannedAll.map((b) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid rgba(43,68,110,0.4);">
+                <span>${esc(b.label)}</span>
+                <button class="btn btn-sm btn-good" onclick="adminAct('/api/admin/unban', {target:'${esc(b.val)}'}, 'Unbanned')">UNBAN</button>
+              </div>
+            `).join('');
+          }
+        } catch (err) {
+          if (err.message === 'UNAUTHORIZED') {
+            sessionStorage.removeItem('spidey_admin_key');
+            adminKey = '';
+            el.dashboard.classList.add('hidden');
+            el.loginCard.classList.remove('hidden');
+            el.loginErr.textContent = 'Invalid Admin Key.';
+          }
+        }
+      }
+
+      window.adminAct = async function (path, payload, msg) {
+        try {
+          await api(path, 'POST', payload);
+          el.actionStatus.textContent = msg + ' (' + new Date().toLocaleTimeString() + ')';
+          loadOverview();
+        } catch (err) {
+          el.actionStatus.textContent = 'Action failed.';
+        }
+      };
+
+      function startTimer() {
+        clearInterval(timer);
+        if (autoRefresh && adminKey) {
+          timer = setInterval(loadOverview, 5000);
+        }
+      }
+
+      el.loginForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const val = el.adminKeyInput.value.trim();
+        if (!val) return;
+        adminKey = val;
+        sessionStorage.setItem('spidey_admin_key', adminKey);
+        el.loginErr.textContent = '';
+        loadOverview().then(startTimer);
+      });
+
+      el.refreshBtn.addEventListener('click', loadOverview);
+
+      el.autoRefreshBtn.addEventListener('click', function () {
+        autoRefresh = !autoRefresh;
+        el.autoRefreshBtn.textContent = autoRefresh ? 'AUTO: ON (5S)' : 'AUTO: OFF';
+        el.autoRefreshBtn.classList.toggle('btn-good', autoRefresh);
+        startTimer();
+      });
+
+      el.logoutBtn.addEventListener('click', function () {
+        sessionStorage.removeItem('spidey_admin_key');
+        adminKey = '';
+        clearInterval(timer);
+        el.dashboard.classList.add('hidden');
+        el.loginCard.classList.remove('hidden');
+      });
+
+      el.broadcastForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const message = el.broadcastInput.value.trim();
+        if (!message) return;
+        el.broadcastInput.value = '';
+        await window.adminAct('/api/admin/broadcast', { message }, 'Broadcast sent');
+      });
+
+      if (adminKey) {
+        loadOverview().then(startTimer);
+      }
+    })();
+  </script>
+</body>
+</html>

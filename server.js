@@ -7,26 +7,42 @@ const geoip = require('geoip-lite');
 
 const app = express();
 app.set('trust proxy', true);
+app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(__dirname));
-app.get('/', (req, res) => {
-  const pubIndex = path.join(__dirname, 'public', 'index.html');
-  const rootIndex = path.join(__dirname, 'index.html');
-  res.sendFile(fs.existsSync(pubIndex) ? pubIndex : rootIndex);
-});
+
+const ADMIN_KEY = process.env.ADMIN_KEY || 'spidey-admin-123';
+
+function serveHtml(res, filename) {
+  const pubFile = path.join(__dirname, 'public', filename);
+  const rootFile = path.join(__dirname, filename);
+  res.sendFile(fs.existsSync(pubFile) ? pubFile : rootFile);
+}
+
+app.get('/', (req, res) => serveHtml(res, 'index.html'));
+app.get('/admin', (req, res) => serveHtml(res, 'admin.html'));
+app.get('/admin.html', (req, res) => serveHtml(res, 'admin.html'));
 
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server });
 
 let waitingClient = null;
+let sessionSeq = 1;
 const clientsById = new Map();
+const clientsBySession = new Map();
 const pendingDirectMessages = new Map();
+const bannedClients = new Set();
+const bannedIps = new Set();
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 
-function getClientCountry(req) {
+function getCleanIp(req) {
   const forwarded = req.headers['x-forwarded-for'];
   const rawIp = (typeof forwarded === 'string' ? forwarded.split(',')[0] : req.socket.remoteAddress) || '';
-  const cleanIp = rawIp.replace(/^::ffff:/, '').trim();
+  return rawIp.replace(/^::ffff:/, '').trim();
+}
+
+function getClientCountry(req) {
+  const cleanIp = getCleanIp(req);
   const lookup = geoip.lookup(cleanIp);
   if (lookup && lookup.country) {
     const code = lookup.country.toUpperCase();
@@ -78,8 +94,114 @@ function distanceMeters(lat1, lng1, lat2, lng2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+// --- Admin Auth Middleware & Endpoints ---
+function requireAdmin(req, res, next) {
+  const key = req.headers['x-admin-key'] || '';
+  if (key !== ADMIN_KEY) {
+    return res.status(401).json({ error: 'Invalid admin key' });
+  }
+  next();
+}
+
+app.get('/api/admin/overview', requireAdmin, (req, res) => {
+  const users = [];
+  let activePairs = 0;
+  for (const client of wss.clients) {
+    if (client.readyState !== 1) continue;
+    if (client.partner) activePairs += 1;
+    users.push({
+      sessionId: client.sessionId,
+      clientId: client.clientId || '',
+      handle: client.handle,
+      name: client.name || '',
+      intro: client.intro || '',
+      country: client.country || { code: '', name: 'UNKNOWN' },
+      avatarId: client.avatarId || 0,
+      status: client.partner ? 'connected' : (waitingClient === client ? 'searching' : 'idle'),
+      partnerHandle: client.partner ? client.partner.handle : '',
+      radarActive: Boolean(client.radar && client.radar.active),
+      connectedAt: client.connectedAt
+    });
+  }
+  res.json({
+    onlineCount: users.length,
+    waitingInQueue: waitingClient ? 1 : 0,
+    activePairs: Math.floor(activePairs / 2),
+    bannedClients: Array.from(bannedClients),
+    bannedIps: Array.from(bannedIps),
+    users
+  });
+});
+
+app.post('/api/admin/unpair', requireAdmin, (req, res) => {
+  const target = clientsBySession.get(String(req.body.sessionId || ''));
+  if (!target) return res.status(404).json({ error: 'User session not found' });
+  unpair(target, true);
+  if (target.readyState === 1) {
+    target.send(JSON.stringify({ type: 'partner_left' }));
+    target.send(JSON.stringify({ type: 'admin_notice', message: 'Your chat session was ended by an admin.' }));
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/kick', requireAdmin, (req, res) => {
+  const target = clientsBySession.get(String(req.body.sessionId || ''));
+  if (!target) return res.status(404).json({ error: 'User session not found' });
+  unpair(target, true);
+  if (target.readyState === 1) {
+    target.send(JSON.stringify({ type: 'kicked', reason: 'You were removed by an admin.' }));
+    target.close(4001, 'Kicked by admin');
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/ban', requireAdmin, (req, res) => {
+  const target = clientsBySession.get(String(req.body.sessionId || ''));
+  if (!target) return res.status(404).json({ error: 'User session not found' });
+  if (target.clientId) bannedClients.add(target.clientId);
+  if (req.body.banIp && target.clientIp) bannedIps.add(target.clientIp);
+  unpair(target, true);
+  if (target.readyState === 1) {
+    target.send(JSON.stringify({ type: 'banned', reason: 'You have been banned by an admin.' }));
+    target.close(4003, 'Banned by admin');
+  }
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/unban', requireAdmin, (req, res) => {
+  const val = String(req.body.target || '').trim();
+  if (!val) return res.status(400).json({ error: 'Missing target' });
+  bannedClients.delete(val);
+  bannedIps.delete(val);
+  res.json({ ok: true });
+});
+
+app.post('/api/admin/broadcast', requireAdmin, (req, res) => {
+  const message = String(req.body.message || '').trim().slice(0, 300);
+  if (!message) return res.status(400).json({ error: 'Empty message' });
+  const payload = JSON.stringify({ type: 'admin_notice', message });
+  let sent = 0;
+  for (const client of wss.clients) {
+    if (client.readyState === 1) {
+      client.send(payload);
+      sent += 1;
+    }
+  }
+  res.json({ ok: true, sent });
+});
+
 wss.on('connection', (ws, req) => {
+  const cleanIp = getCleanIp(req);
+  if (cleanIp && bannedIps.has(cleanIp)) {
+    ws.send(JSON.stringify({ type: 'banned', reason: 'You have been banned by an admin.' }));
+    ws.close(4003, 'Banned');
+    return;
+  }
+
   const country = getClientCountry(req);
+  ws.sessionId = 'sess_' + (sessionSeq++);
+  ws.clientIp = cleanIp;
+  ws.connectedAt = new Date().toISOString();
   ws.handle = 'SPIDEY #' + Math.random().toString(16).slice(2, 6).toUpperCase();
   ws.clientId = '';
   ws.name = '';
@@ -90,6 +212,7 @@ wss.on('connection', (ws, req) => {
   ws.partner = null;
   ws.radar = { active: false, lat: null, lng: null, savedNames: [] };
 
+  clientsBySession.set(ws.sessionId, ws);
   ws.send(JSON.stringify({ type: 'identity', handle: ws.handle, country: ws.country }));
   broadcastOnlineCount();
 
@@ -99,6 +222,11 @@ wss.on('connection', (ws, req) => {
 
     if (msg.type === 'register') {
       const cid = String(msg.clientId || '').trim().slice(0, 80);
+      if (cid && bannedClients.has(cid)) {
+        ws.send(JSON.stringify({ type: 'banned', reason: 'You have been banned by an admin.' }));
+        ws.close(4003, 'Banned');
+        return;
+      }
       if (cid) {
         ws.clientId = cid;
         clientsById.set(cid, ws);
@@ -116,6 +244,11 @@ wss.on('connection', (ws, req) => {
         });
       }
     } else if (msg.type === 'find') {
+      if (msg.clientId && bannedClients.has(String(msg.clientId))) {
+        ws.send(JSON.stringify({ type: 'banned', reason: 'You have been banned by an admin.' }));
+        ws.close(4003, 'Banned');
+        return;
+      }
       if (msg.clientId && !ws.clientId) {
         ws.clientId = String(msg.clientId).trim().slice(0, 80);
         if (ws.clientId) clientsById.set(ws.clientId, ws);
@@ -221,6 +354,7 @@ wss.on('connection', (ws, req) => {
 
   ws.on('close', () => {
     unpair(ws, true);
+    clientsBySession.delete(ws.sessionId);
     if (ws.clientId && clientsById.get(ws.clientId) === ws) {
       clientsById.delete(ws.clientId);
     }
