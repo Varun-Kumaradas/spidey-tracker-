@@ -219,10 +219,6 @@
           <div class="stat-label">BANNED USERS</div>
           <div class="stat-val" id="statBanned">0</div>
         </div>
-        <div class="stat-card">
-          <div class="stat-label">PUBLIC REPORTS</div>
-          <div class="stat-val" id="statPosts">0</div>
-        </div>
       </div>
 
       <div class="card">
@@ -257,10 +253,10 @@
 
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
-          <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent);">REPORTED OFFENCES CONTROL</span>
-          <button class="btn btn-sm btn-danger" id="clearFeedsBtn" type="button">CLEAR ALL POSTS</button>
+          <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent);">CRIME &amp; HELP ALERTS (3KM RADAR)</span>
+          <button class="btn btn-sm btn-danger" id="clearAlertsBtn" type="button">CLEAR ALL ALERTS</button>
         </div>
-        <div id="feedsAdminList" class="muted">No offence reports posted yet.</div>
+        <div id="alertsAdminList" class="muted">No active crime or help alerts.</div>
       </div>
 
       <div class="card">
@@ -291,9 +287,9 @@
         statPairs: document.getElementById('statPairs'),
         statQueue: document.getElementById('statQueue'),
         statBanned: document.getElementById('statBanned'),
-        statPosts: document.getElementById('statPosts'),
-        clearFeedsBtn: document.getElementById('clearFeedsBtn'),
-        feedsAdminList: document.getElementById('feedsAdminList'),
+        statAlerts: document.getElementById('statAlerts'),
+        clearAlertsBtn: document.getElementById('clearAlertsBtn'),
+        alertsAdminList: document.getElementById('alertsAdminList'),
         broadcastForm: document.getElementById('broadcastForm'),
         broadcastInput: document.getElementById('broadcastInput'),
         usersTbody: document.getElementById('usersTbody'),
@@ -331,7 +327,7 @@
           el.statQueue.textContent = data.waitingInQueue;
           const totalBanned = (data.bannedClients || []).length + (data.bannedIps || []).length;
           el.statBanned.textContent = totalBanned;
-          el.statPosts.textContent = data.feedsCount || 0;
+          el.statAlerts.textContent = data.alertsCount || 0;
           el.lastSyncPill.textContent = 'SYNCED ' + new Date().toLocaleTimeString();
 
           if (!data.users || !data.users.length) {
@@ -363,37 +359,21 @@
             }).join('');
           }
 
-          const feeds = data.feeds || [];
-          if (!feeds.length) {
-            el.feedsAdminList.innerHTML = 'No offence reports posted yet.';
+          const alerts = data.alerts || [];
+          if (!alerts.length) {
+            el.alertsAdminList.innerHTML = 'No active crime or help alerts.';
           } else {
-            el.feedsAdminList.innerHTML = feeds.map((p) => {
-              const author = p.authorName ? `${esc(p.authorName)} (${esc(p.handle)})` : esc(p.handle);
-              const cCode = p.country && p.country.code ? esc(p.country.code) : '--';
-              const imgs = (p.images || []).filter((u) => /^data:image\//i.test(u)).map((u) =>
-                `<img src="${u}" alt="Report attachment" style="width:96px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--border);" />`
-              ).join('');
-              const cmts = (p.comments || []).map((c) => `
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;margin-top:4px;background:rgba(11,18,32,0.7);border-radius:4px;">
-                  <span><strong>${esc(c.authorName || c.handle)}:</strong> ${esc(c.text)}</span>
-                  <button class="btn btn-sm btn-danger" onclick="adminAct('/api/admin/feeds/comment/delete', {postId:'${esc(p.id)}', commentId:'${esc(c.id)}'}, 'Comment deleted')">DEL</button>
-                </div>
-              `).join('');
+            el.alertsAdminList.innerHTML = alerts.map((a) => {
+              const author = a.authorName ? `${esc(a.authorName)} (${esc(a.handle)})` : esc(a.handle);
+              const badge = a.alertType === 'help' ? '🆘 HELP' : '🚨 CRIME';
               return `
-                <div style="padding:10px;border:1px solid rgba(43,68,110,0.6);border-radius:8px;margin-bottom:8px;background:var(--surface-alt);">
-                  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
-                    <div style="flex:1;min-width:220px;">
-                      <div style="color:var(--text);font-size:13px;"><strong>${author}</strong> <span class="muted">· ${cCode} · ${new Date(p.createdAt).toLocaleString()}</span></div>
-                      <div class="muted" style="margin-top:3px;">📍 ${esc((p.location && p.location.country) || '-')} / ${esc((p.location && p.location.state) || '-')} / ${esc((p.location && p.location.district) || '-')}</div>
-                      <div style="color:var(--text);font-size:14px;margin:6px 0;">${esc(p.text)}</div>
-                      ${imgs ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0;">${imgs}</div>` : ''}
-                      <div class="muted">👍 ${p.likeCount || 0} · 👎 ${p.dislikeCount || 0} · 💬 ${(p.comments || []).length}</div>
-                    </div>
-                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                      <button class="btn btn-sm btn-danger" onclick="adminAct('/api/admin/feeds/delete', {postId:'${esc(p.id)}'}, 'Post deleted')">DELETE POST</button>
-                    </div>
+                <div style="padding:10px;border:1px solid rgba(43,68,110,0.6);border-radius:8px;margin-bottom:8px;background:var(--surface-alt);display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+                  <div style="flex:1;min-width:220px;">
+                    <div style="font-size:12px;color:var(--warn);"><strong>${badge}</strong> · <strong>${author}</strong> · ${new Date(a.createdAt).toLocaleString()}</div>
+                    <div style="color:var(--text);font-size:14px;margin:5px 0;">${esc(a.text)}</div>
+                    <div class="muted">📍 ${Number(a.lat).toFixed(5)}, ${Number(a.lng).toFixed(5)} ${a.resolved ? '· ✅ RESOLVED' : ''}</div>
                   </div>
-                  ${cmts ? `<div style="margin-top:6px;">${cmts}</div>` : ''}
+                  <button class="btn btn-sm btn-danger" onclick="adminAct('/api/admin/alerts/delete', {alertId:'${esc(a.id)}'}, 'Alert deleted')">DELETE</button>
                 </div>
               `;
             }).join('');
@@ -460,16 +440,16 @@
         startTimer();
       });
 
+      el.clearAlertsBtn.addEventListener('click', function () {
+        window.adminAct('/api/admin/alerts/clear', {}, 'All alerts cleared');
+      });
+
       el.logoutBtn.addEventListener('click', function () {
         sessionStorage.removeItem('spidey_admin_key');
         adminKey = '';
         clearInterval(timer);
         el.dashboard.classList.add('hidden');
         el.loginCard.classList.remove('hidden');
-      });
-
-      el.clearFeedsBtn.addEventListener('click', function () {
-        window.adminAct('/api/admin/feeds/clear', {}, 'All posts cleared');
       });
 
       el.broadcastForm.addEventListener('submit', async function (e) {

@@ -33,49 +33,33 @@ const clientsBySession = new Map();
 const pendingDirectMessages = new Map();
 const bannedClients = new Set();
 const bannedIps = new Set();
-const feedPosts = [];
-let feedSeq = 1;
-let commentSeq = 1;
+const crimeAlerts = [];
+let alertSeq = 1;
 
-function countWords(str) {
-  const trimmed = String(str || '').trim();
-  if (!trimmed) return 0;
-  return trimmed.split(/\s+/).length;
-}
-
-function sanitizeImages(arr) {
-  if (!Array.isArray(arr)) return [];
-  const out = [];
-  for (const item of arr.slice(0, 2)) {
-    if (typeof item === 'string' && /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(item) && item.length <= 1500000) {
-      out.push(item);
-    }
+function serializeAlert(a, viewerLat, viewerLng) {
+  let dist = null;
+  if (typeof viewerLat === 'number' && !isNaN(viewerLat) && typeof viewerLng === 'number' && !isNaN(viewerLng)) {
+    dist = Math.round(distanceMeters(a.lat, a.lng, viewerLat, viewerLng));
   }
-  return out;
-}
-
-function serializePost(post, viewerClientId) {
-  const cid = String(viewerClientId || '');
   return {
-    id: post.id,
-    clientId: post.clientId,
-    handle: post.handle,
-    authorName: post.authorName,
-    avatarId: post.avatarId,
-    country: post.country,
-    location: post.location || { country: '', state: '', district: '' },
-    text: post.text,
-    images: post.images || [],
-    createdAt: post.createdAt,
-    likeCount: post.likes.size,
-    dislikeCount: post.dislikes.size,
-    userReaction: cid ? (post.likes.has(cid) ? 'like' : (post.dislikes.has(cid) ? 'dislike' : null)) : null,
-    comments: post.comments
+    id: a.id,
+    alertType: a.alertType,
+    clientId: a.clientId,
+    handle: a.handle,
+    authorName: a.authorName,
+    avatarId: a.avatarId,
+    country: a.country,
+    lat: a.lat,
+    lng: a.lng,
+    text: a.text,
+    resolved: Boolean(a.resolved),
+    createdAt: a.createdAt,
+    distanceMeters: dist
   };
 }
 
-function broadcastFeedUpdate() {
-  const payload = JSON.stringify({ type: 'feed_updated' });
+function broadcastAlertsUpdate() {
+  const payload = JSON.stringify({ type: 'alerts_updated' });
   for (const client of wss.clients) {
     if (client.readyState === 1) client.send(payload);
   }
@@ -176,8 +160,8 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
     activePairs: Math.floor(activePairs / 2),
     bannedClients: Array.from(bannedClients),
     bannedIps: Array.from(bannedIps),
-    feedsCount: feedPosts.length,
-    feeds: feedPosts.map((p) => serializePost(p, '')),
+    alertsCount: crimeAlerts.length,
+    alerts: crimeAlerts.map((a) => serializeAlert(a)),
     users
   });
 });
@@ -239,41 +223,45 @@ app.post('/api/admin/broadcast', requireAdmin, (req, res) => {
   res.json({ ok: true, sent });
 });
 
-// --- Public Offence Feed Endpoints ---
-app.get('/api/feeds', (req, res) => {
-  const viewerId = String(req.query.clientId || '');
-  res.json({
-    posts: feedPosts.map((p) => serializePost(p, viewerId))
-  });
+// --- Crime & Help 3km Radius Alert Endpoints ---
+app.get('/api/alerts', (req, res) => {
+  const lat = Number(req.query.lat);
+  const lng = Number(req.query.lng);
+  const clientId = String(req.query.clientId || '').trim();
+  const hasCoords = !isNaN(lat) && !isNaN(lng) && req.query.lat !== '' && req.query.lng !== '';
+  const radiusMeters = 3000;
+  const list = [];
+  for (const a of crimeAlerts) {
+    if (hasCoords) {
+      const dist = distanceMeters(a.lat, a.lng, lat, lng);
+      if (dist <= radiusMeters || (clientId && a.clientId === clientId)) {
+        list.push(serializeAlert(a, lat, lng));
+      }
+    } else if (clientId && a.clientId === clientId) {
+      list.push(serializeAlert(a));
+    }
+  }
+  res.json({ hasCoords, radiusMeters, alerts: list });
 });
 
-app.post('/api/feeds', (req, res) => {
+app.post('/api/alerts', (req, res) => {
   const cleanIp = getCleanIp(req);
   const clientId = String(req.body.clientId || '').trim().slice(0, 80);
   if ((cleanIp && bannedIps.has(cleanIp)) || (clientId && bannedClients.has(clientId))) {
-    return res.status(403).json({ error: 'You are banned from posting.' });
+    return res.status(403).json({ error: 'You are banned from posting alerts.' });
   }
-  const text = String(req.body.text || '').trim().replace(/\s+/g, ' ');
-  const words = countWords(text);
-  if (words === 0) {
-    return res.status(400).json({ error: 'Report text cannot be empty.' });
+  const alertType = req.body.alertType === 'help' ? 'help' : 'crime';
+  const text = String(req.body.text || '').trim().replace(/\s+/g, ' ').slice(0, 240);
+  const lat = Number(req.body.lat);
+  const lng = Number(req.body.lng);
+  if (!text) return res.status(400).json({ error: 'Please enter crime or help details.' });
+  if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return res.status(400).json({ error: 'Valid GPS location is required.' });
   }
-  if (words > 20) {
-    return res.status(400).json({ error: 'Report text must be 20 words or fewer.' });
-  }
-  if (Array.isArray(req.body.images) && req.body.images.length > 2) {
-    return res.status(400).json({ error: 'Maximum 2 pictures allowed per post.' });
-  }
-  const loc = req.body.location && typeof req.body.location === 'object' ? req.body.location : {};
-  const locCountry = String(loc.country || '').trim().slice(0, 60);
-  const locState = String(loc.state || '').trim().slice(0, 60);
-  const locDistrict = String(loc.district || '').trim().slice(0, 60);
-  if (!locCountry || !locState || !locDistrict) {
-    return res.status(400).json({ error: 'Country, State, and District are required to post.' });
-  }
-  const images = sanitizeImages(req.body.images);
-  const post = {
-    id: 'post_' + (feedSeq++),
+
+  const alert = {
+    id: 'alt_' + (alertSeq++),
+    alertType,
     clientId,
     handle: String(req.body.handle || 'SPIDEY #ANON').trim().slice(0, 40),
     authorName: String(req.body.authorName || req.body.handle || 'SPIDEY').trim().slice(0, 60),
@@ -281,106 +269,60 @@ app.post('/api/feeds', (req, res) => {
     country: req.body.country && typeof req.body.country === 'object'
       ? { code: String(req.body.country.code || '').slice(0, 8), name: String(req.body.country.name || 'UNKNOWN').slice(0, 40) }
       : { code: '', name: 'UNKNOWN' },
-    location: { country: locCountry, state: locState, district: locDistrict },
+    lat,
+    lng,
     text,
-    images,
-    createdAt: new Date().toISOString(),
-    likes: new Set(),
-    dislikes: new Set(),
-    comments: []
-  };
-  feedPosts.unshift(post);
-  if (feedPosts.length > 150) feedPosts.pop();
-  broadcastFeedUpdate();
-  res.status(201).json({ ok: true, post: serializePost(post, clientId) });
-});
-
-app.post('/api/feeds/:id/react', (req, res) => {
-  const cleanIp = getCleanIp(req);
-  const clientId = String(req.body.clientId || '').trim().slice(0, 80);
-  if (!clientId) return res.status(400).json({ error: 'Missing clientId' });
-  if ((cleanIp && bannedIps.has(cleanIp)) || bannedClients.has(clientId)) {
-    return res.status(403).json({ error: 'You are banned.' });
-  }
-  const post = feedPosts.find((p) => p.id === req.params.id);
-  if (!post) return res.status(404).json({ error: 'Post not found' });
-  const reaction = req.body.reaction;
-  if (reaction === 'like') {
-    if (post.likes.has(clientId)) {
-      post.likes.delete(clientId);
-    } else {
-      post.likes.add(clientId);
-      post.dislikes.delete(clientId);
-    }
-  } else if (reaction === 'dislike') {
-    if (post.dislikes.has(clientId)) {
-      post.dislikes.delete(clientId);
-    } else {
-      post.dislikes.add(clientId);
-      post.likes.delete(clientId);
-    }
-  } else {
-    return res.status(400).json({ error: 'Invalid reaction' });
-  }
-  broadcastFeedUpdate();
-  res.json({ ok: true, post: serializePost(post, clientId) });
-});
-
-app.post('/api/feeds/:id/comments', (req, res) => {
-  const cleanIp = getCleanIp(req);
-  const clientId = String(req.body.clientId || '').trim().slice(0, 80);
-  if ((cleanIp && bannedIps.has(cleanIp)) || (clientId && bannedClients.has(clientId))) {
-    return res.status(403).json({ error: 'You are banned from commenting.' });
-  }
-  const post = feedPosts.find((p) => p.id === req.params.id);
-  if (!post) return res.status(404).json({ error: 'Post not found' });
-  const text = String(req.body.text || '').trim().replace(/\s+/g, ' ');
-  const words = countWords(text);
-  if (words === 0) return res.status(400).json({ error: 'Comment cannot be empty.' });
-  if (words > 20) return res.status(400).json({ error: 'Comment must be 20 words or fewer.' });
-  const comment = {
-    id: 'cmt_' + (commentSeq++),
-    clientId,
-    handle: String(req.body.handle || 'SPIDEY #ANON').trim().slice(0, 40),
-    authorName: String(req.body.authorName || req.body.handle || 'SPIDEY').trim().slice(0, 60),
-    avatarId: typeof req.body.avatarId === 'number' ? req.body.avatarId : 0,
-    country: req.body.country && typeof req.body.country === 'object'
-      ? { code: String(req.body.country.code || '').slice(0, 8), name: String(req.body.country.name || 'UNKNOWN').slice(0, 40) }
-      : { code: '', name: 'UNKNOWN' },
-    text,
+    resolved: false,
     createdAt: new Date().toISOString()
   };
-  post.comments.push(comment);
-  if (post.comments.length > 100) post.comments.shift();
-  broadcastFeedUpdate();
-  res.status(201).json({ ok: true, post: serializePost(post, clientId) });
+
+  crimeAlerts.unshift(alert);
+  if (crimeAlerts.length > 100) crimeAlerts.pop();
+
+  let notifiedCount = 0;
+  for (const client of wss.clients) {
+    if (client.readyState !== 1) continue;
+    if (clientId && client.clientId === clientId) continue;
+    if (client.coords && typeof client.coords.lat === 'number' && !isNaN(client.coords.lat) && typeof client.coords.lng === 'number' && !isNaN(client.coords.lng)) {
+      const dist = distanceMeters(alert.lat, alert.lng, client.coords.lat, client.coords.lng);
+      if (dist <= 3000) {
+        notifiedCount += 1;
+        client.send(JSON.stringify({
+          type: 'crime_alert_nearby',
+          alert: serializeAlert(alert, client.coords.lat, client.coords.lng),
+          distanceMeters: Math.round(dist)
+        }));
+      }
+    }
+  }
+  broadcastAlertsUpdate();
+  res.status(201).json({ ok: true, notifiedCount, alert: serializeAlert(alert, lat, lng) });
 });
 
-// --- Admin Feed Control Endpoints ---
-app.post('/api/admin/feeds/delete', requireAdmin, (req, res) => {
-  const postId = String(req.body.postId || '').trim();
-  const idx = feedPosts.findIndex((p) => p.id === postId);
-  if (idx === -1) return res.status(404).json({ error: 'Post not found' });
-  feedPosts.splice(idx, 1);
-  broadcastFeedUpdate();
+app.post('/api/alerts/:id/resolve', (req, res) => {
+  const clientId = String(req.body.clientId || '').trim();
+  const alert = crimeAlerts.find((a) => a.id === req.params.id);
+  if (!alert) return res.status(404).json({ error: 'Alert not found' });
+  if (alert.clientId && clientId && alert.clientId !== clientId) {
+    return res.status(403).json({ error: 'Only the reporter can mark this resolved.' });
+  }
+  alert.resolved = true;
+  broadcastAlertsUpdate();
   res.json({ ok: true });
 });
 
-app.post('/api/admin/feeds/comment/delete', requireAdmin, (req, res) => {
-  const postId = String(req.body.postId || '').trim();
-  const commentId = String(req.body.commentId || '').trim();
-  const post = feedPosts.find((p) => p.id === postId);
-  if (!post) return res.status(404).json({ error: 'Post not found' });
-  const idx = post.comments.findIndex((c) => c.id === commentId);
-  if (idx === -1) return res.status(404).json({ error: 'Comment not found' });
-  post.comments.splice(idx, 1);
-  broadcastFeedUpdate();
+app.post('/api/admin/alerts/delete', requireAdmin, (req, res) => {
+  const alertId = String(req.body.alertId || '').trim();
+  const idx = crimeAlerts.findIndex((a) => a.id === alertId);
+  if (idx === -1) return res.status(404).json({ error: 'Alert not found' });
+  crimeAlerts.splice(idx, 1);
+  broadcastAlertsUpdate();
   res.json({ ok: true });
 });
 
-app.post('/api/admin/feeds/clear', requireAdmin, (req, res) => {
-  feedPosts.length = 0;
-  broadcastFeedUpdate();
+app.post('/api/admin/alerts/clear', requireAdmin, (req, res) => {
+  crimeAlerts.length = 0;
+  broadcastAlertsUpdate();
   res.json({ ok: true });
 });
 
@@ -405,6 +347,7 @@ wss.on('connection', (ws, req) => {
   ws.avatarId = 0;
   ws.partner = null;
   ws.radar = { active: false, lat: null, lng: null, savedNames: [] };
+  ws.coords = { lat: null, lng: null };
 
   clientsBySession.set(ws.sessionId, ws);
   ws.send(JSON.stringify({ type: 'identity', handle: ws.handle, country: ws.country }));
@@ -521,6 +464,12 @@ wss.on('connection', (ws, req) => {
           fromName: ws.name || msg.fromName || ws.handle
         }));
       }
+    } else if (msg.type === 'location_update') {
+      const lat = Number(msg.lat);
+      const lng = Number(msg.lng);
+      if (!isNaN(lat) && !isNaN(lng)) {
+        ws.coords = { lat, lng };
+      }
     } else if (msg.type === 'proximity_ping') {
       ws.radar = {
         active: Boolean(msg.active),
@@ -528,6 +477,9 @@ wss.on('connection', (ws, req) => {
         lng: Number(msg.lng),
         savedNames: Array.isArray(msg.savedNames) ? msg.savedNames : []
       };
+      if (!isNaN(ws.radar.lat) && !isNaN(ws.radar.lng)) {
+        ws.coords = { lat: ws.radar.lat, lng: ws.radar.lng };
+      }
       if (ws.radar.active && !isNaN(ws.radar.lat) && !isNaN(ws.radar.lng)) {
         const myNames = new Set(ws.radar.savedNames.map((n) => String(n).toUpperCase()));
         for (const other of wss.clients) {
