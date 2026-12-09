@@ -238,6 +238,17 @@
       </div>
 
       <div class="card">
+        <div style="font-family:var(--font-mono);font-size:12px;color:var(--accent);margin-bottom:8px;">CHANGE ADMIN PASSWORD</div>
+        <form id="changePasswordForm" class="input-row" style="flex-wrap:wrap;">
+          <input id="currentAdminPassInput" class="input" type="password" placeholder="Current password" autocomplete="current-password" style="flex:1 1 160px;" />
+          <input id="newAdminPassInput" class="input" type="password" placeholder="New password (min 6 chars)" autocomplete="new-password" style="flex:1 1 180px;" />
+          <input id="confirmAdminPassInput" class="input" type="password" placeholder="Confirm new password" autocomplete="new-password" style="flex:1 1 180px;" />
+          <button class="btn btn-primary" type="submit">UPDATE PASSWORD</button>
+        </form>
+        <div id="passwordChangeStatus" class="muted" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent);">CONNECTED USERS</span>
           <span class="muted" id="actionStatus"></span>
@@ -325,7 +336,12 @@
         broadcastInput: document.getElementById('broadcastInput'),
         usersTbody: document.getElementById('usersTbody'),
         bannedList: document.getElementById('bannedList'),
-        actionStatus: document.getElementById('actionStatus')
+        actionStatus: document.getElementById('actionStatus'),
+        changePasswordForm: document.getElementById('changePasswordForm'),
+        currentAdminPassInput: document.getElementById('currentAdminPassInput'),
+        newAdminPassInput: document.getElementById('newAdminPassInput'),
+        confirmAdminPassInput: document.getElementById('confirmAdminPassInput'),
+        passwordChangeStatus: document.getElementById('passwordChangeStatus')
       };
 
       async function api(path, method = 'GET', body = null) {
@@ -515,6 +531,48 @@
         if (!message) return;
         el.broadcastInput.value = '';
         await window.adminAct('/api/admin/broadcast', { message }, 'Broadcast sent');
+      });
+
+      el.changePasswordForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const currentPassword = el.currentAdminPassInput.value.trim();
+        const newPassword = el.newAdminPassInput.value.trim();
+        const confirmPassword = el.confirmAdminPassInput.value.trim();
+        el.passwordChangeStatus.style.color = 'var(--muted)';
+        if (!currentPassword || !newPassword) {
+          el.passwordChangeStatus.style.color = '#ff6b6b';
+          el.passwordChangeStatus.textContent = 'Enter current and new password.';
+          return;
+        }
+        if (newPassword.length < 6) {
+          el.passwordChangeStatus.style.color = '#ff6b6b';
+          el.passwordChangeStatus.textContent = 'New password must be at least 6 characters.';
+          return;
+        }
+        if (newPassword !== confirmPassword) {
+          el.passwordChangeStatus.style.color = '#ff6b6b';
+          el.passwordChangeStatus.textContent = 'New passwords do not match.';
+          return;
+        }
+        try {
+          const { res, data } = await api('/api/admin/password', 'POST', { currentPassword, newPassword });
+          if (!res.ok) {
+            el.passwordChangeStatus.style.color = '#ff6b6b';
+            el.passwordChangeStatus.textContent = (data && data.error) || 'Failed to update password.';
+            return;
+          }
+          adminKey = newPassword;
+          sessionStorage.setItem('spidey_admin_key', adminKey);
+          el.currentAdminPassInput.value = '';
+          el.newAdminPassInput.value = '';
+          el.confirmAdminPassInput.value = '';
+          el.passwordChangeStatus.style.color = 'var(--good, #38ef7d)';
+          el.passwordChangeStatus.textContent = 'Admin password updated successfully.';
+          el.actionStatus.textContent = 'Admin password updated.';
+        } catch (_) {
+          el.passwordChangeStatus.style.color = '#ff6b6b';
+          el.passwordChangeStatus.textContent = 'Network error updating password.';
+        }
       });
 
       if (adminKey) {

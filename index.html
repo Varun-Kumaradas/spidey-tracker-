@@ -1111,12 +1111,18 @@
       background: var(--surface-alt);
     }
     .qr-code-frame {
-      background: #ffffff;
+      background: var(--bg);
       padding: 10px;
       border: 2px solid var(--accent);
+      box-shadow: 2px 2px 0 var(--ink);
       display: inline-flex;
       align-items: center;
       justify-content: center;
+    }
+    .qr-code-frame svg {
+      display: block;
+      width: 148px;
+      height: 148px;
     }
     .qr-video-wrap {
       width: 100%;
@@ -1128,6 +1134,25 @@
     .qr-video-wrap video {
       width: 100%;
       display: block;
+    }
+    #friendsPanel {
+      overflow-y: auto;
+    }
+    #friendsPanel .alerts-list {
+      flex: 0 0 auto;
+      min-height: 60px;
+      overflow-y: visible;
+    }
+    .friends-tabs-bar {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px 4px;
+      flex-wrap: wrap;
+      border-bottom: 2px solid var(--border);
+    }
+    .friends-tab-btn {
+      flex: 1 1 160px;
+      justify-content: center;
     }
     .friend-section-title {
       font-size: 11px;
@@ -1740,38 +1765,121 @@
       50%      { opacity: 1; transform: scale(1.25); }
     }
 
+    @keyframes toastDropIn {
+      0%   { opacity: 0; transform: translate(-50%, -26px) scale(0.92); }
+      65%  { opacity: 1; transform: translate(-50%, 4px) scale(1.02); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+
+    @keyframes toastSlideOut {
+      0%   { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -22px) scale(0.94); }
+    }
+
+    @keyframes backdropFadeIn {
+      0%   { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    @keyframes cardSlideUp {
+      0%   { opacity: 0; transform: translateY(10px) scale(0.98); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-backdrop:not(.hidden) {
+      animation: backdropFadeIn 0.18s ease-out both;
+    }
+
     .modal-backdrop:not(.hidden) .modal-panel {
-      animation: modalPopIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+      animation: modalPopIn 0.24s cubic-bezier(0.22, 1.12, 0.36, 1) both;
     }
 
     #myAvatarWrap.is-open #myCard.my-card-popover {
-      animation: popoverDrop 0.16s ease-out both;
+      animation: popoverDrop 0.18s cubic-bezier(0.22, 1.1, 0.36, 1) both;
     }
 
     .msg.stranger {
-      animation: msgPopLeft 0.18s ease-out both;
+      animation: msgPopLeft 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .msg.me {
-      animation: msgPopRight 0.18s ease-out both;
+      animation: msgPopRight 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .msg.system {
-      animation: msgPopCenter 0.2s ease-out both;
+      animation: msgPopCenter 0.22s ease-out both;
     }
 
+    .home-panel:not(.hidden),
+    .alerts-panel:not(.hidden),
     .chat-list-panel:not(.hidden),
     .map-panel:not(.hidden),
-    .chat-box:not(.hidden) {
-      animation: panelFadeIn 0.2s ease-out both;
+    .chat-box:not(.hidden),
+    .cards-grid:not(.hidden),
+    #friendsAllTabPane:not(.hidden),
+    #friendsPendingTabPane:not(.hidden) {
+      animation: panelFadeIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .btn,
+    .home-tile-btn,
+    .alert-type-pill,
+    .right-spider-btn,
+    .top-avatar-btn,
+    .avatar-box {
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, opacity 0.14s ease;
+    }
+
+    .btn:not(:disabled):hover,
+    .home-tile-btn:hover,
+    .alert-type-pill:hover,
+    .right-spider-btn:hover,
+    .top-avatar-btn:hover {
+      transform: translateY(-1px);
+    }
+
+    .btn:not(:disabled):active,
+    .home-tile-btn:active,
+    .alert-type-pill:active,
+    .right-spider-btn:active,
+    .top-avatar-btn:active,
+    .avatar-box:active {
+      transform: translateY(1px) scale(0.96);
+    }
+
+    .alert-card,
+    .saved-chat-card,
+    .name-card,
+    .settings-row {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .alert-card {
+      animation: cardSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .saved-chat-card {
+      animation: cardSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .saved-chat-card:hover,
+    .alert-card:hover {
+      transform: translateY(-2px);
     }
 
     .saved-chat-item {
-      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
     }
 
     .saved-chat-item:hover {
       transform: translateX(3px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
     }
 
     .btn:hover:not(:disabled) {
@@ -1867,23 +1975,30 @@
       animation: eqWave 0.75s steps(3, end) infinite;
     }
 
-    /* Toast Notification Alert */
+    /* Toast Notification Alert (Top Center) */
     .toast-alert {
       position: fixed;
-      bottom: 16px;
-      right: 16px;
-      z-index: 800;
-      max-width: 310px;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 950;
+      width: min(92vw, 400px);
+      max-width: 92vw;
       background: var(--surface);
       border: 3px solid var(--amber);
-      box-shadow: 4px 4px 0 var(--ink);
-      padding: 8px 12px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45), 4px 4px 0 var(--ink);
+      padding: 9px 13px;
       display: flex;
       align-items: center;
       gap: 10px;
       font-size: 12px;
       color: var(--text);
-      animation: popoverDrop 0.18s ease-out both;
+      animation: toastDropIn 0.28s cubic-bezier(0.22, 1.15, 0.36, 1) both;
+    }
+
+    .toast-alert.is-leaving {
+      animation: toastSlideOut 0.22s ease-in forwards;
+      pointer-events: none;
     }
 
     .toast-alert.hidden {
@@ -2081,7 +2196,48 @@
       text-shadow: 2px 2px 0 var(--ink);
     }
 
-    .home-legend-grid {
+    .home-guide-box {
+      position: relative;
+      z-index: 2;
+      background: rgba(12, 21, 42, 0.9);
+      border: 2px solid var(--border);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    body.theme-paper .home-guide-box {
+      background: var(--surface-alt);
+    }
+    .home-guide-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .home-guide-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .home-guide-step {
+      background: rgba(9, 17, 34, 0.72);
+      border-left: 3px solid var(--accent);
+      padding: 7px 9px;
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--text);
+    }
+    body.theme-paper .home-guide-step {
+      background: rgba(0, 0, 0, 0.04);
+    }
+    .home-guide-step strong {
+      display: block;
+      color: var(--amber);
+      font-size: 11px;
+      margin-bottom: 2px;
+    }
+        .home-legend-grid {
       position: relative;
       z-index: 2;
       display: grid;
@@ -2416,6 +2572,7 @@
             <div class="card-meta" id="myIntroDisplay" style="color:var(--text);">INTRO: ---</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
               <button class="btn btn-sm btn-primary" id="changeAvatarBtn" type="button">CHANGE AVATAR</button>
+              <button class="btn btn-sm" id="openGuideBtn" type="button">FIELD GUIDE</button>
             </div>
           </div>
 
@@ -2642,10 +2799,20 @@
           <div class="muted" id="qrScanStatus" style="font-size:11px;">ADD FRIENDS ONLY BY QR SCAN OR SAVING A CHAT</div>
         </div>
       </div>
-      <div class="friend-section-title">FRIEND REQUESTS</div>
-      <div class="alerts-list" id="friendRequestsList"></div>
-      <div class="friend-section-title">MY SPIDEY FRIENDS</div>
-      <div class="alerts-list" id="friendsList"></div>
+      <div class="friends-tabs-bar" role="tablist" aria-label="Friends Sections">
+        <button class="btn btn-sm btn-primary friends-tab-btn" id="friendsTabAllBtn" type="button" role="tab" aria-selected="true">ALL FRIENDS (0)</button>
+        <button class="btn btn-sm friends-tab-btn" id="friendsTabPendingBtn" type="button" role="tab" aria-selected="false">PENDING REQUESTS (0)</button>
+      </div>
+      <div id="friendsAllTabPane">
+        <div class="friend-section-title">ALL SPIDEY FRIENDS</div>
+        <div class="alerts-list" id="friendsList"></div>
+      </div>
+      <div id="friendsPendingTabPane" class="hidden">
+        <div class="friend-section-title">NEW FRIEND REQUESTS</div>
+        <div class="alerts-list" id="friendRequestsList"></div>
+        <div class="friend-section-title">SENT PENDING REQUESTS</div>
+        <div class="alerts-list" id="pendingFriendRequestsList"></div>
+      </div>
     </section>
 
     <!-- Global Sightings Map (3D Retro Globe) -->
@@ -2786,6 +2953,55 @@
     </div>
   </div>
 
+  <!-- First-Time Spidey Guide Modal (Opened from Profile Menu) -->
+  <div class="modal-backdrop hidden" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+    <div class="modal-panel" style="max-width:560px;max-height:85vh;overflow-y:auto;">
+      <div class="modal-header">
+        <span class="modal-title" id="guideModalTitle">🕷️ FIRST-TIME SPIDEY GUIDE</span>
+        <button class="btn btn-sm" id="closeGuideBtn" type="button">CLOSE</button>
+      </div>
+      <div class="home-guide-steps" style="grid-template-columns:1fr;">
+        <div class="home-guide-step">
+          <strong>1. ANONYMOUS CHAT (MULTI-VERSE)</strong>
+          Match with a random Spidey. Only your country is shown—your name stays hidden until you tap <b>SAVE CHAT</b>.
+        </div>
+        <div class="home-guide-step">
+          <strong>2. SAVED CHATS &amp; PHOTOS (CHATS)</strong>
+          Once saved, tap a partner's photo to view their full profile, and use the <b>📷</b> button to send pictures.
+        </div>
+        <div class="home-guide-step">
+          <strong>3. ADD FRIENDS (QR &amp; SAVED CHAT)</strong>
+          Add friends only by scanning each other's unique <b>Profile QR</b> in <b>FRIENDS</b> or from a Saved Chat's <b>PROFILE</b>.
+        </div>
+        <div class="home-guide-step">
+          <strong>4. CRIME &amp; HELP (3KM RADAR)</strong>
+          Post a crime or help alert (max 20 words + up to 2 photos). Spideys within 3 km get notified, can tap <b>ON MY WAY</b>, and comment.
+        </div>
+        <div class="home-guide-step">
+          <strong>5. MAP &amp; 100M RADAR (MAP / RADAR)</strong>
+          Check your 2 km GPS privacy zone on the Map, or turn on <b>RADAR</b> in the top menu to detect nearby Spideys within 100 m.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Location Share Consent Modal -->
+  <div class="modal-backdrop hidden" id="locationConsentModal" role="dialog" aria-modal="true" aria-labelledby="locationConsentTitle">
+    <div class="modal-panel" style="max-width:440px;">
+      <div class="modal-header">
+        <span class="modal-title" id="locationConsentTitle">📍 SHARE YOUR LOCATION?</span>
+        <button class="btn btn-sm" id="locationConsentCancelBtn" type="button">CANCEL</button>
+      </div>
+      <div class="muted" id="locationConsentDesc" style="font-size:12px;line-height:1.5;color:var(--text);">
+        Your location is hidden from friends by default. Do you want to share your location?
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+        <button class="btn btn-primary" id="locationConsentHideBtn" type="button">🔒 DON'T SHARE LOCATION (DEFAULT)</button>
+        <button class="btn btn-save is-ready" id="locationConsentShareBtn" type="button">📍 SHARE MY LOCATION</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Retro Toast Notification Alert -->
   <div class="toast-alert hidden" id="toastAlert" role="status" aria-live="polite">
     <span class="toast-badge" id="toastBadge">ALERT</span>
@@ -2921,7 +3137,7 @@
         notif: {
           enabled: true,
           match: true,
-          message: true,
+          message: false,
           proximity: true
         },
         myHandle: 'SPIDEY #' + Math.random().toString(16).slice(2, 6).toUpperCase(),
@@ -2988,6 +3204,15 @@
         homeCountryStat: document.getElementById('homeCountryStat'),
         homeSavedStat: document.getElementById('homeSavedStat'),
         homeFriendsStat: document.getElementById('homeFriendsStat'),
+        guideModal: document.getElementById('guideModal'),
+        openGuideBtn: document.getElementById('openGuideBtn'),
+        closeGuideBtn: document.getElementById('closeGuideBtn'),
+        locationConsentModal: document.getElementById('locationConsentModal'),
+        locationConsentTitle: document.getElementById('locationConsentTitle'),
+        locationConsentDesc: document.getElementById('locationConsentDesc'),
+        locationConsentHideBtn: document.getElementById('locationConsentHideBtn'),
+        locationConsentShareBtn: document.getElementById('locationConsentShareBtn'),
+        locationConsentCancelBtn: document.getElementById('locationConsentCancelBtn'),
         homeGoMultiverseBtn: document.getElementById('homeGoMultiverseBtn'),
         homeGoMapBtn: document.getElementById('homeGoMapBtn'),
         homeGoChatsBtn: document.getElementById('homeGoChatsBtn'),
@@ -3006,7 +3231,12 @@
         qrVideo: document.getElementById('qrVideo'),
         qrCanvas: document.getElementById('qrCanvas'),
         qrScanStatus: document.getElementById('qrScanStatus'),
+        friendsTabAllBtn: document.getElementById('friendsTabAllBtn'),
+        friendsTabPendingBtn: document.getElementById('friendsTabPendingBtn'),
+        friendsAllTabPane: document.getElementById('friendsAllTabPane'),
+        friendsPendingTabPane: document.getElementById('friendsPendingTabPane'),
         friendRequestsList: document.getElementById('friendRequestsList'),
+        pendingFriendRequestsList: document.getElementById('pendingFriendRequestsList'),
         friendsList: document.getElementById('friendsList'),
         alertsPanel: document.getElementById('alertsPanel'),
         refreshAlertsBtn: document.getElementById('refreshAlertsBtn'),
@@ -3398,8 +3628,9 @@
               renderCards();
               appendSystem('SPIDEY SAVED THE CHAT & UNVEILED THEIR PROFILE TO YOU: ' + state.partnerName);
             } else if (msg.type === 'direct_chat') {
-              const code = (msg.country && msg.country.code) || '??';
-              const cName = (msg.country && msg.country.name) || 'UNKNOWN';
+              const locShared = msg.locationShared !== false;
+              const code = locShared ? ((msg.country && msg.country.code) || '??') : '';
+              const cName = locShared ? ((msg.country && msg.country.name) || 'UNKNOWN') : 'LOCATION HIDDEN';
               let entry = findSavedChatForSender(msg.fromClientId, msg.fromHandle, msg.fromName);
               if (!entry) {
                 entry = {
@@ -3412,6 +3643,7 @@
                   partnerHasBadge: Boolean(msg.badge),
                   partnerCountry: cName,
                   partnerCountryCode: code,
+                  partnerLocationShared: locShared,
                   partnerAvatarId: typeof msg.avatarId === 'number' ? msg.avatarId : 0,
                   personaIndex: 0,
                   online: true,
@@ -3421,6 +3653,11 @@
                 state.savedChats.unshift(entry);
               } else {
                 if (msg.fromClientId) entry.partnerClientId = msg.fromClientId;
+                if (typeof msg.locationShared === 'boolean') {
+                  entry.partnerLocationShared = msg.locationShared;
+                  entry.partnerCountry = cName;
+                  entry.partnerCountryCode = code;
+                }
                 if (msg.fromName) {
                   entry.partnerName = msg.fromName;
                   if (msg.fromName !== entry.partnerHandle) entry.partnerUnveiled = true;
@@ -3957,6 +4194,7 @@
         document.body.classList.toggle('theme-paper', state.theme === 'paper');
         el.themeToggleBtn.textContent = state.theme === 'crt' ? 'THEME: HUD' : 'THEME: PAPER';
         try { localStorage.setItem('anon_relay_theme', state.theme); } catch (_) {}
+        if (typeof renderMyProfileQr === 'function') renderMyProfileQr();
       });
 
       // --- Saved Chats & Profile Unveiling ---
@@ -3996,12 +4234,13 @@
 
       function showHomeView() {
         state.showingChatList = false;
+        state.inSavedChatMode = false;
         el.cardsGrid.classList.add('hidden');
         el.chatBox.classList.add('hidden');
         el.composerWrap.classList.add('hidden');
         el.chatListPanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
-        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
+        if (el.savedChatBar) el.savedChatBar.classList.add('hidden');
         if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         if (typeof stopQrScanner === 'function') stopQrScanner();
         el.mapPanel.classList.add('hidden');
@@ -4032,7 +4271,7 @@
         el.composerWrap.classList.remove('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
-        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
+        if (el.savedChatBar) el.savedChatBar.classList.add('hidden');
         if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         if (typeof stopQrScanner === 'function') stopQrScanner();
         el.chatListPanel.classList.add('hidden');
@@ -4050,7 +4289,6 @@
         el.composerWrap.classList.remove('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
-        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
         if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         if (typeof stopQrScanner === 'function') stopQrScanner();
         el.chatListPanel.classList.add('hidden');
@@ -4061,12 +4299,13 @@
 
       function showChatListView() {
         state.showingChatList = true;
+        state.inSavedChatMode = false;
         el.cardsGrid.classList.add('hidden');
         el.chatBox.classList.add('hidden');
         el.composerWrap.classList.add('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
-        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
+        if (el.savedChatBar) el.savedChatBar.classList.add('hidden');
         if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         if (typeof stopQrScanner === 'function') stopQrScanner();
         el.mapPanel.classList.add('hidden');
@@ -4077,12 +4316,13 @@
 
       function showMapView() {
         state.showingChatList = false;
+        state.inSavedChatMode = false;
         el.cardsGrid.classList.add('hidden');
         el.chatBox.classList.add('hidden');
         el.composerWrap.classList.add('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
-        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
+        if (el.savedChatBar) el.savedChatBar.classList.add('hidden');
         if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         if (typeof stopQrScanner === 'function') stopQrScanner();
         el.chatListPanel.classList.add('hidden');
@@ -4239,10 +4479,12 @@
         el.chatListPanel.classList.add('hidden');
         el.mapPanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
-        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
+        if (el.savedChatBar) el.savedChatBar.classList.add('hidden');
         el.friendsPanel.classList.remove('hidden');
         setActiveNavTab(el.friendsBtn);
         renderMyProfileQr();
+        switchFriendsTab(activeFriendsTab);
+        renderFriends();
         loadFriends(false);
       }
 
@@ -4255,7 +4497,12 @@
             const qr = qrcode(0, 'M');
             qr.addData(payload);
             qr.make();
-            el.myQrContainer.innerHTML = qr.createSvgTag(4, 2);
+            const isPaper = state.theme === 'paper';
+            const fg = isPaper ? '#121826' : '#24b8ff';
+            const bg = isPaper ? '#f3efe4' : '#0b1426';
+            let svg = qr.createSvgTag(4, 2);
+            svg = svg.replace(/fill="white"/g, 'fill="' + bg + '"').replace(/fill="black"/g, 'fill="' + fg + '"');
+            el.myQrContainer.innerHTML = svg;
             return;
           } catch (_) {}
         }
@@ -4338,12 +4585,48 @@
         }
       }
 
-      async function sendFriendRequest(targetClientId, source) {
+      function askLocationConsent(opts) {
+        return new Promise((resolve) => {
+          if (!el.locationConsentModal) return resolve(false);
+          if (el.locationConsentTitle) el.locationConsentTitle.textContent = (opts && opts.title) || '📍 SHARE YOUR LOCATION?';
+          if (el.locationConsentDesc) el.locationConsentDesc.textContent = (opts && opts.desc) || 'Your location is hidden from friends by default. Do you want to share your location?';
+          if (el.locationConsentHideBtn) el.locationConsentHideBtn.textContent = (opts && opts.hideLabel) || "🔒 DON'T SHARE LOCATION (DEFAULT)";
+          if (el.locationConsentShareBtn) el.locationConsentShareBtn.textContent = (opts && opts.shareLabel) || '📍 SHARE MY LOCATION';
+
+          function cleanup(result) {
+            el.locationConsentModal.classList.add('hidden');
+            el.locationConsentHideBtn.removeEventListener('click', onHide);
+            el.locationConsentShareBtn.removeEventListener('click', onShare);
+            el.locationConsentCancelBtn.removeEventListener('click', onCancel);
+            el.locationConsentModal.removeEventListener('click', onBackdrop);
+            resolve(result);
+          }
+          function onHide() { cleanup(false); }
+          function onShare() { cleanup(true); }
+          function onCancel() { cleanup(null); }
+          function onBackdrop(e) { if (e.target === el.locationConsentModal) cleanup(null); }
+
+          el.locationConsentHideBtn.addEventListener('click', onHide);
+          el.locationConsentShareBtn.addEventListener('click', onShare);
+          el.locationConsentCancelBtn.addEventListener('click', onCancel);
+          el.locationConsentModal.addEventListener('click', onBackdrop);
+          el.locationConsentModal.classList.remove('hidden');
+        });
+      }
+
+      async function sendFriendRequest(targetClientId, source, targetLabel) {
         const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
         if (!isHttp) {
           showToast('Deploy on server to send live friend requests.');
-          return;
+          return false;
         }
+        const shareLocation = await askLocationConsent({
+          title: '📍 SHARE LOCATION WITH FRIEND?',
+          desc: 'Your location is hidden by default. Share your location with ' + (targetLabel || 'this Spidey') + ' when sending this friend request?',
+          hideLabel: "🔒 SEND & HIDE LOCATION",
+          shareLabel: '📍 SEND & SHARE LOCATION'
+        });
+        if (shareLocation === null) return false;
         try {
           const res = await fetch('/api/friends/request', {
             method: 'POST',
@@ -4351,7 +4634,8 @@
             body: JSON.stringify({
               fromClientId: state.myClientId,
               toClientId: targetClientId,
-              source
+              source,
+              shareLocation: Boolean(shareLocation)
             })
           });
           const data = await res.json();
@@ -4359,14 +4643,16 @@
             const msg = data.error || 'Could not send friend request.';
             if (el.qrScanStatus) el.qrScanStatus.textContent = msg.toUpperCase();
             showToast(msg);
-            return;
+            return false;
           }
           const okMsg = data.autoAccepted ? 'You are now Spidey friends!' : (data.alreadyPending ? 'Friend request already sent!' : 'Friend request sent!');
           if (el.qrScanStatus) el.qrScanStatus.textContent = okMsg.toUpperCase();
           showToast(okMsg);
           loadFriends(true);
+          return true;
         } catch (_) {
           showToast('Network error sending friend request.');
+          return false;
         }
       }
 
@@ -4385,12 +4671,19 @@
             friendsData = await res.json();
             renderFriends();
             renderChatList();
+          } else {
+            renderFriends();
           }
-        } catch (_) {}
+        } catch (_) {
+          renderFriends();
+        }
       }
 
       function openFriendChat(friend) {
         let entry = state.savedChats.find((c) => c.partnerClientId && c.partnerClientId === friend.clientId);
+        const locShared = Boolean(friend.locationShared);
+        const fCountry = locShared ? ((friend.country && friend.country.name) || 'UNKNOWN') : 'LOCATION HIDDEN';
+        const fCode = locShared ? ((friend.country && friend.country.code) || '') : '';
         if (!entry) {
           entry = {
             id: 'friend_' + friend.clientId,
@@ -4400,8 +4693,9 @@
             partnerUnveiled: true,
             partnerIntro: 'Spidey Friend',
             partnerHasBadge: false,
-            partnerCountry: (friend.country && friend.country.name) || 'UNKNOWN',
-            partnerCountryCode: (friend.country && friend.country.code) || '',
+            partnerCountry: fCountry,
+            partnerCountryCode: fCode,
+            partnerLocationShared: locShared,
             partnerAvatarId: typeof friend.avatarId === 'number' ? friend.avatarId : 0,
             personaIndex: 0,
             online: Boolean(friend.online),
@@ -4411,14 +4705,44 @@
           state.savedChats.unshift(entry);
           persistSavedChats();
           renderChatList();
+        } else {
+          entry.partnerLocationShared = locShared;
+          entry.partnerCountry = fCountry;
+          entry.partnerCountryCode = fCode;
+          persistSavedChats();
         }
         openSavedChat(entry);
       }
+
+      let activeFriendsTab = 'all';
+      function switchFriendsTab(tab) {
+        activeFriendsTab = tab === 'pending' ? 'pending' : 'all';
+        const showPending = activeFriendsTab === 'pending';
+        if (el.friendsAllTabPane) el.friendsAllTabPane.classList.toggle('hidden', showPending);
+        if (el.friendsPendingTabPane) el.friendsPendingTabPane.classList.toggle('hidden', !showPending);
+        if (el.friendsTabAllBtn) {
+          el.friendsTabAllBtn.classList.toggle('btn-primary', !showPending);
+          el.friendsTabAllBtn.setAttribute('aria-selected', String(!showPending));
+        }
+        if (el.friendsTabPendingBtn) {
+          el.friendsTabPendingBtn.classList.toggle('btn-primary', showPending);
+          el.friendsTabPendingBtn.setAttribute('aria-selected', String(showPending));
+        }
+      }
+      if (el.friendsTabAllBtn) el.friendsTabAllBtn.addEventListener('click', function () { switchFriendsTab('all'); });
+      if (el.friendsTabPendingBtn) el.friendsTabPendingBtn.addEventListener('click', function () { switchFriendsTab('pending'); });
 
       function renderFriends() {
         const friends = Array.isArray(friendsData.friends) ? friendsData.friends : [];
         const incoming = Array.isArray(friendsData.incomingRequests) ? friendsData.incomingRequests : [];
         const outgoing = Array.isArray(friendsData.outgoingRequests) ? friendsData.outgoingRequests : [];
+        const pendingTotal = incoming.length + outgoing.length;
+        if (el.friendsTabAllBtn) {
+          el.friendsTabAllBtn.textContent = 'ALL FRIENDS (' + friends.length + ')';
+        }
+        if (el.friendsTabPendingBtn) {
+          el.friendsTabPendingBtn.textContent = 'PENDING REQUESTS (' + pendingTotal + ')';
+        }
         if (el.friendsBtn) {
           el.friendsBtn.textContent = 'FRIENDS (' + friends.length + ')' + (incoming.length ? ' · ' + incoming.length + ' REQ' : '');
         }
@@ -4427,8 +4751,8 @@
         }
         if (el.friendRequestsList) {
           el.friendRequestsList.innerHTML = '';
-          if (!incoming.length && !outgoing.length) {
-            el.friendRequestsList.innerHTML = '<div class="muted" style="padding:8px 12px;">NO PENDING FRIEND REQUESTS.</div>';
+          if (!incoming.length) {
+            el.friendRequestsList.innerHTML = '<div class="muted" style="padding:8px 12px;">NO NEW FRIEND REQUESTS.</div>';
           }
           incoming.forEach((r) => {
             const p = r.profile || {};
@@ -4450,11 +4774,22 @@
             dec.className = 'btn btn-sm';
             dec.textContent = 'DECLINE';
             async function respond(accept) {
+              let shareLocation = false;
+              if (accept) {
+                const choice = await askLocationConsent({
+                  title: '📍 SHARE LOCATION WITH NEW FRIEND?',
+                  desc: 'Your location is hidden by default. Share your location with ' + (p.name || p.handle || 'this Spidey') + ' when accepting?',
+                  hideLabel: "🔒 ACCEPT & HIDE LOCATION",
+                  shareLabel: '📍 ACCEPT & SHARE LOCATION'
+                });
+                if (choice === null) return;
+                shareLocation = Boolean(choice);
+              }
               acc.disabled = true; dec.disabled = true;
               await fetch('/api/friends/respond', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ clientId: state.myClientId, fromClientId: r.fromClientId, accept })
+                body: JSON.stringify({ clientId: state.myClientId, fromClientId: r.fromClientId, accept, shareLocation })
               });
               loadFriends(true);
             }
@@ -4467,12 +4802,18 @@
             card.appendChild(row);
             el.friendRequestsList.appendChild(card);
           });
+        }
+        if (el.pendingFriendRequestsList) {
+          el.pendingFriendRequestsList.innerHTML = '';
+          if (!outgoing.length) {
+            el.pendingFriendRequestsList.innerHTML = '<div class="muted" style="padding:8px 12px;">NO PENDING SENT REQUESTS.</div>';
+          }
           outgoing.forEach((r) => {
             const p = r.profile || {};
             const card = document.createElement('div');
             card.className = 'alert-card';
-            card.textContent = '⏳ SENT TO ' + (p.name || p.handle || 'SPIDEY') + ' (' + (r.source === 'qr' ? 'QR SCAN' : 'SAVED CHAT') + ')';
-            el.friendRequestsList.appendChild(card);
+            card.textContent = '⏳ PENDING · ' + (p.name || p.handle || 'SPIDEY') + ' (' + (r.source === 'qr' ? 'QR SCAN' : 'SAVED CHAT') + ')';
+            el.pendingFriendRequestsList.appendChild(card);
           });
         }
         if (el.friendsList) {
@@ -4488,10 +4829,35 @@
             row.className = 'alert-profile-req-row';
             const info = document.createElement('div');
             const av = AVATARS[f.avatarId] || AVATARS[0];
-            info.innerHTML = '<strong style="color:' + av.color + '">' + escapeHtml(f.name || f.handle || 'SPIDEY') + '</strong> <span class="muted">· ' + escapeHtml((f.country && f.country.name) || 'UNKNOWN') + ' · ' + (f.online ? '🟢 ONLINE' : '⚫ OFFLINE') + '</span>';
+            const locLabel = f.locationShared ? ((f.country && f.country.name) || 'UNKNOWN') : 'LOCATION HIDDEN';
+            info.innerHTML = '<strong style="color:' + av.color + '">' + escapeHtml(f.name || f.handle || 'SPIDEY') + '</strong> <span class="muted">· ' + escapeHtml(locLabel) + ' · ' + (f.online ? '🟢 ONLINE' : '⚫ OFFLINE') + '</span>';
             const btns = document.createElement('div');
             btns.style.display = 'flex';
             btns.style.gap = '6px';
+            btns.style.flexWrap = 'wrap';
+            const locBtn = document.createElement('button');
+            locBtn.type = 'button';
+            locBtn.className = 'btn btn-sm';
+            locBtn.textContent = f.iShareLocation ? '📍 LOC ON' : '🔒 LOC OFF';
+            locBtn.title = f.iShareLocation ? 'Click to hide your location from this friend' : 'Click to share your location with this friend';
+            locBtn.addEventListener('click', async function () {
+              const nextShare = !f.iShareLocation;
+              if (nextShare) {
+                const choice = await askLocationConsent({
+                  title: '📍 SHARE LOCATION WITH ' + (f.name || f.handle || 'FRIEND') + '?',
+                  desc: 'Allow ' + (f.name || f.handle || 'this Spidey') + ' to see your location?',
+                  hideLabel: '🔒 KEEP HIDDEN',
+                  shareLabel: '📍 SHARE MY LOCATION'
+                });
+                if (choice !== true) return;
+              }
+              await fetch('/api/friends/location-share', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clientId: state.myClientId, targetClientId: f.clientId, shareLocation: nextShare })
+              });
+              loadFriends(true);
+            });
             const chatBtn = document.createElement('button');
             chatBtn.type = 'button';
             chatBtn.className = 'btn btn-sm btn-primary';
@@ -4510,6 +4876,7 @@
               });
               loadFriends(true);
             });
+            btns.appendChild(locBtn);
             btns.appendChild(chatBtn);
             btns.appendChild(remBtn);
             row.appendChild(info);
@@ -4522,6 +4889,9 @@
 
       function showAlertsView() {
         state.showingChatList = false;
+        state.inSavedChatMode = false;
+        if (el.savedChatBar) el.savedChatBar.classList.add('hidden');
+        if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         el.cardsGrid.classList.add('hidden');
         el.chatBox.classList.add('hidden');
         el.composerWrap.classList.add('hidden');
@@ -5256,8 +5626,15 @@
         appendSystem('PROFILE REMOVED FROM SAVED CHATS: ' + target.partnerName + '.');
       });
 
-      el.saveChatBtn.addEventListener('click', function () {
+      el.saveChatBtn.addEventListener('click', async function () {
         if (state.status !== 'connected' || state.currentChatSaved) return;
+        const shareLocation = await askLocationConsent({
+          title: '📍 SHARE LOCATION WHEN SAVING?',
+          desc: 'Your location is hidden from friends by default. Share your location with ' + (state.partnerName || state.partnerHandle || 'this Spidey') + '?',
+          hideLabel: '🔒 SAVE & HIDE LOCATION',
+          shareLabel: '📍 SAVE & SHARE LOCATION'
+        });
+        if (shareLocation === null) return;
         saveCurrentChatToList(false);
         if (state.mode === 'live' && liveWs && liveWs.readyState === 1) {
           liveWs.send(JSON.stringify({
@@ -5265,6 +5642,7 @@
             name: state.myName || state.myHandle,
             intro: state.myIntro,
             badge: Boolean(state.hasGreatPowerBadge),
+            shareLocation: Boolean(shareLocation),
             ack: false
           }));
         } else if (state.mode === 'tab' && channel && state.partnerHandle) {
@@ -5274,7 +5652,8 @@
             to: state.partnerHandle,
             name: state.myName || state.myHandle,
             intro: state.myIntro,
-            badge: state.hasGreatPowerBadge
+            badge: state.hasGreatPowerBadge,
+            shareLocation: Boolean(shareLocation)
           });
         }
       });
@@ -5345,9 +5724,15 @@
         el.profileAddFriendBtn.addEventListener('click', async function () {
           const entry = state.activeProfileEntry;
           if (!entry || !entry.partnerClientId) return;
-          el.profileAddFriendBtn.disabled = true;
-          await sendFriendRequest(entry.partnerClientId, 'saved_chat');
-          el.profileAddFriendBtn.textContent = '⏳ REQUEST SENT';
+          const sent = await sendFriendRequest(
+            entry.partnerClientId,
+            'saved_chat',
+            entry.partnerName || entry.partnerHandle
+          );
+          if (sent) {
+            el.profileAddFriendBtn.disabled = true;
+            el.profileAddFriendBtn.textContent = '⏳ REQUEST SENT';
+          }
         });
       }
       if (el.homeFriendsStat) el.homeFriendsStat.addEventListener('click', showFriendsView);
@@ -5915,7 +6300,7 @@
         }
 
         // Plot saved chats with green (online) or red (offline) spider badge + short country name
-        state.savedChats.forEach((entry) => {
+        state.savedChats.filter((entry) => entry.partnerLocationShared !== false && entry.partnerCountry !== 'LOCATION HIDDEN').forEach((entry) => {
           const coords = getCoordsForCountry(entry.partnerCountryCode, entry.partnerCountry);
           if (d3.geoDistance(coords, centerGeo) < Math.PI / 2) {
             const pt = projection(coords);
@@ -6021,7 +6406,7 @@
         L.marker(myCoords, { icon: myIcon }).addTo(streetLayerGroup);
 
         // Plot saved chats with green/red online status markers + short country name
-        state.savedChats.forEach((entry) => {
+        state.savedChats.filter((entry) => entry.partnerLocationShared !== false && entry.partnerCountry !== 'LOCATION HIDDEN').forEach((entry) => {
           const c = getCoordsForCountry(entry.partnerCountryCode, entry.partnerCountry);
           const latlng = [c[1], c[0]];
           const isOnline = (state.status === 'connected' && state.currentChatId === entry.id) || entry.online !== false;
@@ -6338,10 +6723,18 @@
         el.toastBadge.textContent = category === 'crime' ? '3KM ALERT' : (category === 'proximity' ? '100M RADAR' : 'ALERT');
         el.toastConnectBtn.classList.toggle('hidden-btn', !nearbyMatch);
         el.toastText.textContent = message;
-        el.toastAlert.classList.remove('hidden');
         clearTimeout(state.toastTimer);
+        clearTimeout(state.toastLeaveTimer);
+        el.toastAlert.classList.remove('is-leaving', 'hidden');
+        el.toastAlert.style.animation = 'none';
+        void el.toastAlert.offsetWidth;
+        el.toastAlert.style.animation = '';
         state.toastTimer = setTimeout(function () {
-          el.toastAlert.classList.add('hidden');
+          el.toastAlert.classList.add('is-leaving');
+          state.toastLeaveTimer = setTimeout(function () {
+            el.toastAlert.classList.remove('is-leaving');
+            el.toastAlert.classList.add('hidden');
+          }, 210);
         }, 3800);
 
         if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
@@ -6607,7 +7000,21 @@
         el.onlineCounter.textContent = 'ONLINE: ' + state.onlineCount;
       }, 4500);
 
-      loadNotifSettings();
+      if (el.openGuideBtn && el.guideModal) {
+        el.openGuideBtn.addEventListener('click', function () {
+          el.myAvatarWrap.classList.remove('is-open');
+          el.guideModal.classList.remove('hidden');
+        });
+      }
+      if (el.closeGuideBtn && el.guideModal) {
+        el.closeGuideBtn.addEventListener('click', function () {
+          el.guideModal.classList.add('hidden');
+        });
+        el.guideModal.addEventListener('click', function (e) {
+          if (e.target === el.guideModal) el.guideModal.classList.add('hidden');
+        });
+      }
+            loadNotifSettings();
       loadBlocked();
       setTimeout(function () { loadFriends(true); }, 600);
       loadSavedChats();

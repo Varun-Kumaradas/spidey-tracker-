@@ -11,7 +11,16 @@ app.use(express.json({ limit: '4mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(__dirname));
 
-const ADMIN_KEY = process.env.ADMIN_KEY || 'spidey-admin-123';
+const ADMIN_KEY_FILE = path.join(__dirname, '.admin-key.json');
+let ADMIN_KEY = process.env.ADMIN_KEY || 'spidey-admin-123';
+try {
+  if (fs.existsSync(ADMIN_KEY_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(ADMIN_KEY_FILE, 'utf8'));
+    if (saved && typeof saved.adminKey === 'string' && saved.adminKey.trim().length >= 6) {
+      ADMIN_KEY = saved.adminKey.trim();
+    }
+  }
+} catch (_) {}
 
 function serveHtml(res, filename) {
   const pubFile = path.join(__dirname, 'public', filename);
@@ -38,6 +47,7 @@ const profilesByClientId = new Map(); // clientId -> { clientId, name, handle, a
 const friendRequests = []; // { id, fromClientId, toClientId, source: 'qr'|'saved_chat', createdAt }
 let friendReqSeq = 1;
 const friendsMap = new Map(); // clientId -> Set<friendClientId>
+const locationShareMap = new Map(); // `${ownerClientId}::${viewerClientId}` -> boolean
 
 function upsertClientProfile(clientId, data) {
   const cid = String(clientId || '').trim();
@@ -53,7 +63,7 @@ function upsertClientProfile(clientId, data) {
   });
 }
 
-function getFriendProfile(clientId) {
+function getFriendProfile(clientId, viewerClientId, forceShowLocation) {
   const cid = String(clientId || '').trim();
   if (!cid) return null;
   let online = false;
@@ -66,12 +76,19 @@ function getFriendProfile(clientId) {
     }
   }
   const stored = profilesByClientId.get(cid);
+  const rawCountry = (live && live.country) || (stored && stored.country) || { code: '', name: 'UNKNOWN' };
+  const sharesLoc = typeof forceShowLocation === 'boolean'
+    ? forceShowLocation
+    : (viewerClientId ? Boolean(locationShareMap.get(cid + '::' + viewerClientId)) : false);
+  const iShareLoc = viewerClientId ? Boolean(locationShareMap.get(viewerClientId + '::' + cid)) : false;
   return {
     clientId: cid,
     name: (live && live.name) || (stored && stored.name) || 'SPIDEY',
     handle: (live && live.handle) || (stored && stored.handle) || 'SPIDEY #ANON',
     avatarId: (live && typeof live.avatarId === 'number') ? live.avatarId : (stored && typeof stored.avatarId === 'number' ? stored.avatarId : 0),
-    country: (live && live.country) || (stored && stored.country) || { code: '', name: 'UNKNOWN' },
+    country: sharesLoc ? rawCountry : { code: '', name: 'LOCATION HIDDEN' },
+    locationShared: sharesLoc,
+    iShareLocation: iShareLoc,
     online
   };
 }
@@ -234,6 +251,22 @@ function requireAdmin(req, res, next) {
   }
   next();
 }
+
+app.post('/api/admin/password', requireAdmin, (req, res) => {
+  const currentPassword = String((req.body && req.body.currentPassword) || '').trim();
+  const newPassword = String((req.body && req.body.newPassword) || '').trim();
+  if (currentPassword !== ADMIN_KEY) {
+    return res.status(403).json({ error: 'Current password is incorrect.' });
+  }
+  if (newPassword.length < 6 || newPassword.length > 128) {
+    return res.status(400).json({ error: 'New password must be 6 to 128 characters.' });
+  }
+  ADMIN_KEY = newPassword;
+  try {
+    fs.writeFileSync(ADMIN_KEY_FILE, JSON.stringify({ adminKey: ADMIN_KEY, updatedAt: Date.now() }, null, 2));
+  } catch (_) {}
+  res.json({ ok: true, message: 'Admin password updated.' });
+});
 
 app.get('/api/admin/overview', requireAdmin, (req, res) => {
   const users = [];
@@ -535,13 +568,13 @@ app.get('/api/friends', (req, res) => {
   const clientId = String(req.query.clientId || '').trim();
   if (!clientId) return res.status(400).json({ error: 'Missing clientId' });
   const set = friendsMap.get(clientId) || new Set();
-  const friends = Array.from(set).map((fid) => getFriendProfile(fid)).filter(Boolean);
+  const friends = Array.from(set).map((fid) => getFriendProfile(fid, clientId)).filter(Boolean);
   const incomingRequests = friendRequests
     .filter((r) => r.toClientId === clientId)
-    .map((r) => ({ id: r.id, fromClientId: r.fromClientId, source: r.source, createdAt: r.createdAt, profile: getFriendProfile(r.fromClientId) }));
+    .map((r) => ({ id: r.id, fromClientId: r.fromClientId, source: r.source, shareLocation: Boolean(r.shareLocation), createdAt: r.createdAt, profile: getFriendProfile(r.fromClientId, clientId, Boolean(r.shareLocation)) }));
   const outgoingRequests = friendRequests
     .filter((r) => r.fromClientId === clientId)
-    .map((r) => ({ id: r.id, toClientId: r.toClientId, source: r.source, createdAt: r.createdAt, profile: getFriendProfile(r.toClientId) }));
+    .map((r) => ({ id: r.id, toClientId: r.toClientId, source: r.source, shareLocation: Boolean(r.shareLocation), createdAt: r.createdAt, profile: getFriendProfile(r.toClientId, clientId, false) }));
   res.json({ friends, incomingRequests, outgoingRequests });
 });
 
@@ -550,6 +583,7 @@ app.post('/api/friends/request', (req, res) => {
   const fromClientId = String(req.body.fromClientId || '').trim().slice(0, 80);
   const toClientId = String(req.body.toClientId || '').trim().slice(0, 80);
   const source = req.body.source === 'qr' ? 'qr' : (req.body.source === 'saved_chat' ? 'saved_chat' : '');
+  const shareLocation = Boolean(req.body.shareLocation);
   if ((cleanIp && bannedIps.has(cleanIp)) || (fromClientId && bannedClients.has(fromClientId))) {
     return res.status(403).json({ error: 'You are banned.' });
   }
@@ -567,12 +601,15 @@ app.post('/api/friends/request', (req, res) => {
   }
   const reverseIdx = friendRequests.findIndex((r) => r.fromClientId === toClientId && r.toClientId === fromClientId);
   if (reverseIdx >= 0) {
+    const reverseReq = friendRequests[reverseIdx];
     friendRequests.splice(reverseIdx, 1);
     if (!friendsMap.has(fromClientId)) friendsMap.set(fromClientId, new Set());
     if (!friendsMap.has(toClientId)) friendsMap.set(toClientId, new Set());
     friendsMap.get(fromClientId).add(toClientId);
     friendsMap.get(toClientId).add(fromClientId);
-    sendToClientId(toClientId, { type: 'friend_request_accepted', friend: getFriendProfile(fromClientId) });
+    locationShareMap.set(fromClientId + '::' + toClientId, shareLocation);
+    locationShareMap.set(toClientId + '::' + fromClientId, Boolean(reverseReq.shareLocation));
+    sendToClientId(toClientId, { type: 'friend_request_accepted', friend: getFriendProfile(fromClientId, toClientId) });
     sendToClientId(fromClientId, { type: 'friends_updated' });
     sendToClientId(toClientId, { type: 'friends_updated' });
     return res.json({ ok: true, autoAccepted: true });
@@ -582,12 +619,13 @@ app.post('/api/friends/request', (req, res) => {
     fromClientId,
     toClientId,
     source,
+    shareLocation,
     createdAt: new Date().toISOString()
   };
   friendRequests.unshift(reqObj);
   sendToClientId(toClientId, {
     type: 'friend_request_received',
-    from: getFriendProfile(fromClientId),
+    from: getFriendProfile(fromClientId, toClientId, shareLocation),
     source
   });
   sendToClientId(fromClientId, { type: 'friends_updated' });
@@ -599,19 +637,34 @@ app.post('/api/friends/respond', (req, res) => {
   const clientId = String(req.body.clientId || '').trim();
   const fromClientId = String(req.body.fromClientId || '').trim();
   const accept = Boolean(req.body.accept);
+  const shareLocation = Boolean(req.body.shareLocation);
   const idx = friendRequests.findIndex((r) => r.fromClientId === fromClientId && r.toClientId === clientId);
   if (idx === -1) return res.status(404).json({ error: 'Friend request not found.' });
+  const reqObj = friendRequests[idx];
   friendRequests.splice(idx, 1);
   if (accept) {
     if (!friendsMap.has(clientId)) friendsMap.set(clientId, new Set());
     if (!friendsMap.has(fromClientId)) friendsMap.set(fromClientId, new Set());
     friendsMap.get(clientId).add(fromClientId);
     friendsMap.get(fromClientId).add(clientId);
-    sendToClientId(fromClientId, { type: 'friend_request_accepted', friend: getFriendProfile(clientId) });
+    locationShareMap.set(clientId + '::' + fromClientId, shareLocation);
+    locationShareMap.set(fromClientId + '::' + clientId, Boolean(reqObj.shareLocation));
+    sendToClientId(fromClientId, { type: 'friend_request_accepted', friend: getFriendProfile(clientId, fromClientId) });
   }
   sendToClientId(clientId, { type: 'friends_updated' });
   sendToClientId(fromClientId, { type: 'friends_updated' });
   res.json({ ok: true, accepted: accept });
+});
+
+app.post('/api/friends/location-share', (req, res) => {
+  const clientId = String(req.body.clientId || '').trim();
+  const targetClientId = String(req.body.targetClientId || '').trim();
+  const shareLocation = Boolean(req.body.shareLocation);
+  if (!clientId || !targetClientId) return res.status(400).json({ error: 'Missing Spidey ID.' });
+  locationShareMap.set(clientId + '::' + targetClientId, shareLocation);
+  sendToClientId(clientId, { type: 'friends_updated' });
+  sendToClientId(targetClientId, { type: 'friends_updated' });
+  res.json({ ok: true, shareLocation });
 });
 
 app.post('/api/friends/remove', (req, res) => {
@@ -619,6 +672,8 @@ app.post('/api/friends/remove', (req, res) => {
   const targetClientId = String(req.body.targetClientId || '').trim();
   if (friendsMap.has(clientId)) friendsMap.get(clientId).delete(targetClientId);
   if (friendsMap.has(targetClientId)) friendsMap.get(targetClientId).delete(clientId);
+  locationShareMap.delete(clientId + '::' + targetClientId);
+  locationShareMap.delete(targetClientId + '::' + clientId);
   sendToClientId(clientId, { type: 'friends_updated' });
   sendToClientId(targetClientId, { type: 'friends_updated' });
   res.json({ ok: true });
@@ -809,11 +864,16 @@ wss.on('connection', (ws, req) => {
     } else if (msg.type === 'typing' && ws.partner && ws.partner.readyState === 1) {
       ws.partner.send(JSON.stringify({ type: 'typing' }));
     } else if (msg.type === 'unveil' && ws.partner && ws.partner.readyState === 1) {
+      const shareLoc = Boolean(msg.shareLocation);
+      if (ws.clientId && ws.partner.clientId) {
+        locationShareMap.set(ws.clientId + '::' + ws.partner.clientId, shareLoc);
+      }
       ws.partner.send(JSON.stringify({
         type: 'unveil',
         name: msg.name,
         intro: msg.intro,
         badge: Boolean(msg.badge),
+        shareLocation: shareLoc,
         clientId: ws.clientId || ''
       }));
     } else if (msg.type === 'direct_chat') {
@@ -821,12 +881,15 @@ wss.on('connection', (ws, req) => {
       const image = (typeof msg.image === 'string' && msg.image.startsWith('data:image/') && msg.image.length <= 1500000) ? msg.image : '';
       if (!text && !image) return;
       const target = findTargetClient(msg.toClientId, msg.toHandle);
+      const toCid = String(msg.toClientId || (target && target.clientId) || '').trim();
+      const canShareLoc = (ws.clientId && toCid) ? Boolean(locationShareMap.get(ws.clientId + '::' + toCid)) : false;
       const payload = {
         type: 'direct_chat',
         fromClientId: ws.clientId || '',
         fromHandle: ws.handle,
         fromName: ws.name || msg.fromName || ws.handle,
-        country: ws.country,
+        country: canShareLoc ? ws.country : { code: '', name: 'LOCATION HIDDEN' },
+        locationShared: canShareLoc,
         avatarId: ws.avatarId,
         intro: ws.intro,
         badge: ws.badge,
