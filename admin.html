@@ -428,7 +428,7 @@
                   <div style="flex:1;min-width:220px;">
                     <div style="font-size:12px;color:var(--warn);"><strong>${badge}</strong> · <strong>${author}</strong> · ${new Date(a.createdAt).toLocaleString()}</div>
                     <div style="color:var(--text);font-size:14px;margin:5px 0;">${esc(a.text)}</div>
-                    <div class="muted">📍 ${Number(a.lat).toFixed(5)}, ${Number(a.lng).toFixed(5)} ${a.resolved ? '· ✅ RESOLVED' : ''}</div>
+                    <div class="muted">📍 ${Number(a.lat).toFixed(5)}, ${Number(a.lng).toFixed(5)} ${a.resolved ? '· ✅ SOLVED' : ''}</div>
                   </div>
                   <button class="btn btn-sm btn-danger" onclick="adminAct('/api/admin/alerts/delete', {alertId:'${esc(a.id)}'}, 'Alert deleted')">DELETE</button>
                 </div>

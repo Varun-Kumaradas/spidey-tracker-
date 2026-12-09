@@ -3740,18 +3740,25 @@
             return;
           }
           el.alertLocStatus.textContent = '📍 LOCKING YOUR GPS LOCATION...';
+          function onPosSuccess(pos) {
+            state.myGps = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            updateAlertLocLabel();
+            sendLiveCoords(state.myGps.lat, state.myGps.lng);
+            resolve(state.myGps);
+          }
           navigator.geolocation.getCurrentPosition(
-            function (pos) {
-              state.myGps = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-              updateAlertLocLabel();
-              sendLiveCoords(state.myGps.lat, state.myGps.lng);
-              resolve(state.myGps);
-            },
+            onPosSuccess,
             function () {
-              el.alertLocStatus.textContent = '📍 ENABLE LOCATION PERMISSION TO AUTO-SHARE & SEE 3KM ALERTS';
-              resolve(null);
+              navigator.geolocation.getCurrentPosition(
+                onPosSuccess,
+                function () {
+                  el.alertLocStatus.textContent = '📍 ENABLE LOCATION PERMISSION TO AUTO-SHARE & SEE 3KM ALERTS';
+                  resolve(null);
+                },
+                { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+              );
             },
-            { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+            { enableHighAccuracy: true, timeout: 5000, maximumAge: 15000 }
           );
         });
       }
@@ -3853,18 +3860,19 @@
       }
 
       function renderAlerts(alerts, hasCoords) {
-        const activeCount = (alerts || []).filter((a) => !a.resolved).length;
+        const list = Array.isArray(alerts) ? alerts : [];
+        const activeCount = list.filter((a) => !a.resolved).length;
         el.alertsBtn.textContent = activeCount > 0 ? ('CRIME / HELP (' + activeCount + ')') : 'CRIME / HELP';
-        if (!hasCoords && !alerts.length) {
+        if (!hasCoords && !list.length) {
           el.alertsList.innerHTML = '<div class="muted" style="padding:16px;text-align:center;">ALLOW LOCATION ACCESS TO SEE CRIME &amp; HELP ALERTS WITHIN 3 KM OF YOU.</div>';
           return;
         }
-        if (!alerts.length) {
+        if (!list.length) {
           el.alertsList.innerHTML = '<div class="muted" style="padding:16px;text-align:center;">ALL CLEAR WITHIN 3 KM. NO CRIME OR HELP ALERTS RIGHT NOW.</div>';
           return;
         }
         el.alertsList.innerHTML = '';
-        alerts.forEach((a) => {
+        list.forEach((a) => {
           const card = document.createElement('div');
           card.className = 'alert-card';
 
@@ -3875,12 +3883,12 @@
           const distTxt = typeof a.distanceMeters === 'number'
             ? (a.distanceMeters < 1000 ? a.distanceMeters + 'm AWAY' : (a.distanceMeters / 1000).toFixed(1) + 'km AWAY')
             : 'YOUR REPORT';
-          head.innerHTML = '<span class="' + badgeCls + '">' + badgeTxt + (a.resolved ? ' · RESOLVED' : '') + '</span>' +
+          head.innerHTML = '<span class="' + badgeCls + '">' + badgeTxt + (a.resolved ? ' · ✅ SOLVED' : '') + '</span>' +
             '<span class="alert-dist-pill">' + escapeHtml(distTxt) + '</span>';
 
           const textEl = document.createElement('div');
           textEl.className = 'alert-card-text';
-          textEl.textContent = a.text;
+          textEl.textContent = a.text + (a.editedAt ? ' (EDITED)' : '');
 
           const foot = document.createElement('div');
           foot.className = 'alert-card-foot';
@@ -3891,6 +3899,8 @@
           const btns = document.createElement('div');
           btns.style.display = 'flex';
           btns.style.gap = '6px';
+          btns.style.flexWrap = 'wrap';
+
           const mapBtn = document.createElement('button');
           mapBtn.type = 'button';
           mapBtn.className = 'btn btn-sm';
@@ -3900,20 +3910,93 @@
           });
           btns.appendChild(mapBtn);
 
-          if (!a.resolved && a.clientId && a.clientId === state.myClientId) {
-            const resBtn = document.createElement('button');
-            resBtn.type = 'button';
-            resBtn.className = 'btn btn-sm btn-primary';
-            resBtn.textContent = 'MARK RESOLVED';
-            resBtn.addEventListener('click', async function () {
-              await fetch('/api/alerts/' + encodeURIComponent(a.id) + '/resolve', {
+          const isOwner = Boolean(a.clientId && a.clientId === state.myClientId);
+          let editForm = null;
+          const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+
+          if (isOwner) {
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'btn btn-sm';
+            editBtn.textContent = 'EDIT';
+            btns.appendChild(editBtn);
+
+            editForm = document.createElement('form');
+            editForm.className = 'hidden';
+            editForm.style.display = 'none';
+            editForm.style.gap = '6px';
+            editForm.style.marginTop = '6px';
+            editForm.style.flexWrap = 'wrap';
+            editForm.innerHTML = '<input class="text-input" type="text" maxlength="240" style="flex:1;min-width:160px;font-size:12px;" />' +
+              '<button class="btn btn-sm btn-primary" type="submit">SAVE</button>' +
+              '<button class="btn btn-sm" type="button">CANCEL</button>' +
+              '<span class="muted" style="font-size:10px;align-self:center;">0 / 20 WORDS</span>';
+            const editInput = editForm.querySelector('input');
+            const saveBtn = editForm.querySelectorAll('button')[0];
+            const cancelBtn = editForm.querySelectorAll('button')[1];
+            const wcSpan = editForm.querySelector('span');
+            editInput.value = a.text;
+
+            function syncEditWc() {
+              const w = countAlertWords(editInput.value);
+              wcSpan.textContent = w + ' / 20 WORDS';
+              wcSpan.style.color = w > 20 ? '#ff5b6e' : 'var(--amber)';
+              saveBtn.disabled = w === 0 || w > 20;
+            }
+            editInput.addEventListener('input', syncEditWc);
+
+            editBtn.addEventListener('click', function () {
+              editInput.value = a.text;
+              syncEditWc();
+              editForm.style.display = 'flex';
+              editForm.classList.remove('hidden');
+              editInput.focus();
+            });
+            cancelBtn.addEventListener('click', function () {
+              editForm.style.display = 'none';
+              editForm.classList.add('hidden');
+            });
+            editForm.addEventListener('submit', async function (ev) {
+              ev.preventDefault();
+              const updated = editInput.value.trim();
+              const w = countAlertWords(updated);
+              if (w === 0 || w > 20) return;
+              if (!isHttp) {
+                const local = getLocalAlerts().map((item) => item.id === a.id ? Object.assign({}, item, { text: updated, editedAt: new Date().toISOString() }) : item);
+                saveLocalAlerts(local);
+                loadAlerts(true);
+                return;
+              }
+              saveBtn.disabled = true;
+              const r = await fetch('/api/alerts/' + encodeURIComponent(a.id) + '/edit', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ clientId: state.myClientId })
+                body: JSON.stringify({ clientId: state.myClientId, text: updated })
               });
-              loadAlerts(true);
+              if (r.ok) loadAlerts(true);
+              else saveBtn.disabled = false;
             });
-            btns.appendChild(resBtn);
+            if (!a.resolved) {
+              const resBtn = document.createElement('button');
+              resBtn.type = 'button';
+              resBtn.className = 'btn btn-sm btn-primary';
+              resBtn.textContent = 'MARK SOLVED';
+              resBtn.addEventListener('click', async function () {
+                if (!isHttp) {
+                  const local = getLocalAlerts().map((item) => item.id === a.id ? Object.assign({}, item, { resolved: true }) : item);
+                  saveLocalAlerts(local);
+                  loadAlerts(true);
+                  return;
+                }
+                await fetch('/api/alerts/' + encodeURIComponent(a.id) + '/resolve', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ clientId: state.myClientId })
+                });
+                loadAlerts(true);
+              });
+              btns.appendChild(resBtn);
+            }
           }
 
           foot.appendChild(leftSpan);
@@ -3921,6 +4004,7 @@
           card.appendChild(head);
           card.appendChild(textEl);
           card.appendChild(foot);
+          if (editForm) card.appendChild(editForm);
           el.alertsList.appendChild(card);
         });
       }

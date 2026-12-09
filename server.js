@@ -90,6 +90,7 @@ function serializeAlert(a, viewerLat, viewerLng) {
     lng: a.lng,
     text: a.text,
     resolved: Boolean(a.resolved),
+    editedAt: a.editedAt || null,
     createdAt: a.createdAt,
     distanceMeters: dist
   };
@@ -369,16 +370,33 @@ app.post('/api/alerts', (req, res) => {
   res.status(201).json({ ok: true, notifiedCount, alert: serializeAlert(alert, lat, lng) });
 });
 
+app.post('/api/alerts/:id/edit', (req, res) => {
+  const clientId = String(req.body.clientId || '').trim();
+  const alert = crimeAlerts.find((a) => a.id === req.params.id);
+  if (!alert) return res.status(404).json({ error: 'Alert not found' });
+  if (!alert.clientId || alert.clientId !== clientId) {
+    return res.status(403).json({ error: 'Only the Spidey who posted can edit this report.' });
+  }
+  const text = String(req.body.text || '').trim().replace(/\s+/g, ' ');
+  const words = text ? text.split(/\s+/).length : 0;
+  if (words === 0) return res.status(400).json({ error: 'Report text cannot be empty.' });
+  if (words > 20) return res.status(400).json({ error: 'Report must be 20 words or fewer.' });
+  alert.text = text;
+  alert.editedAt = new Date().toISOString();
+  broadcastAlertsUpdate();
+  res.json({ ok: true, alert: serializeAlert(alert) });
+});
+
 app.post('/api/alerts/:id/resolve', (req, res) => {
   const clientId = String(req.body.clientId || '').trim();
   const alert = crimeAlerts.find((a) => a.id === req.params.id);
   if (!alert) return res.status(404).json({ error: 'Alert not found' });
-  if (alert.clientId && clientId && alert.clientId !== clientId) {
-    return res.status(403).json({ error: 'Only the reporter can mark this resolved.' });
+  if (!alert.clientId || alert.clientId !== clientId) {
+    return res.status(403).json({ error: 'Only the Spidey who posted can mark this solved.' });
   }
   alert.resolved = true;
   broadcastAlertsUpdate();
-  res.json({ ok: true });
+  res.json({ ok: true, alert: serializeAlert(alert) });
 });
 
 app.post('/api/admin/alerts/delete', requireAdmin, (req, res) => {
