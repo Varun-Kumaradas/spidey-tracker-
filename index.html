@@ -1091,6 +1091,50 @@
       margin-right: 6px;
     }
 
+    .qr-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+      padding: 10px 12px 0;
+    }
+    .qr-box {
+      background: rgba(16, 28, 52, 0.9);
+      border: 2px solid var(--border);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+    }
+    body.theme-paper .qr-box {
+      background: var(--surface-alt);
+    }
+    .qr-code-frame {
+      background: #ffffff;
+      padding: 10px;
+      border: 2px solid var(--accent);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-video-wrap {
+      width: 100%;
+      max-width: 260px;
+      border: 2px solid var(--accent);
+      background: #000;
+      overflow: hidden;
+    }
+    .qr-video-wrap video {
+      width: 100%;
+      display: block;
+    }
+    .friend-section-title {
+      font-size: 11px;
+      color: var(--amber);
+      padding: 10px 12px 4px;
+      letter-spacing: 0.06em;
+    }
     .alert-comment-form {
       display: flex;
       gap: 6px;
@@ -2191,6 +2235,8 @@
   </style>
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
@@ -2295,6 +2341,7 @@
               <button class="btn btn-sm" id="multiverseBtn" type="button">MULTI-VERSE</button>
               <button class="btn btn-sm" id="chatListBtn" type="button">CHATS (0)</button>
               <button class="btn btn-sm" id="alertsBtn" type="button">CRIME / HELP</button>
+              <button class="btn btn-sm" id="friendsBtn" type="button">FRIENDS (0)</button>
             </div>
             <div class="nav-controls-bar">
               <div class="radar-toggle-wrap" title="Always Online: 100m Mutual Spidey Proximity Radar">
@@ -2454,6 +2501,44 @@
         </div>
       </form>
       <div class="alerts-list" id="alertsList"></div>
+    </section>
+
+    <!-- Friends & QR Scanner Panel -->
+    <section class="alerts-panel hidden" id="friendsPanel" aria-label="Spidey Friends and QR Scanner">
+      <div class="chat-list-header">
+        <span>SPIDEY FRIENDS (QR &amp; SAVED CHATS)</span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm btn-primary" id="refreshFriendsBtn" type="button">REFRESH</button>
+          <button class="btn btn-sm" id="backFromFriendsBtn" type="button">BACK TO CHAT</button>
+        </div>
+      </div>
+      <div class="qr-grid">
+        <div class="qr-box">
+          <div style="font-size:11px;color:var(--amber);">MY UNIQUE PROFILE QR</div>
+          <div class="qr-code-frame" id="myQrContainer"></div>
+          <div class="muted" id="myQrIdentity" style="font-size:11px;"></div>
+          <div class="muted" style="font-size:10px;">LET OTHER SPIDEYS SCAN THIS QR TO SEND A FRIEND REQUEST</div>
+        </div>
+        <div class="qr-box">
+          <div style="font-size:11px;color:var(--accent);">SCAN FRIEND QR CODE</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+            <button class="btn btn-sm btn-primary" id="scanQrBtn" type="button">📷 SCAN QR CAMERA</button>
+            <button class="btn btn-sm hidden-btn" id="stopQrBtn" type="button">STOP CAMERA</button>
+            <label class="btn btn-sm" style="cursor:pointer;">🖼️ UPLOAD QR
+              <input id="qrFileInput" type="file" accept="image/*" style="display:none;" />
+            </label>
+          </div>
+          <div class="qr-video-wrap hidden" id="qrVideoWrap">
+            <video id="qrVideo" playsinline muted></video>
+          </div>
+          <canvas id="qrCanvas" class="hidden"></canvas>
+          <div class="muted" id="qrScanStatus" style="font-size:11px;">ADD FRIENDS ONLY BY QR SCAN OR SAVING A CHAT</div>
+        </div>
+      </div>
+      <div class="friend-section-title">FRIEND REQUESTS</div>
+      <div class="alerts-list" id="friendRequestsList"></div>
+      <div class="friend-section-title">MY SPIDEY FRIENDS</div>
+      <div class="alerts-list" id="friendsList"></div>
     </section>
 
     <!-- Global Sightings Map (3D Retro Globe) -->
@@ -2797,6 +2882,21 @@
         homeGoChatsBtn: document.getElementById('homeGoChatsBtn'),
         homeGoAlertsBtn: document.getElementById('homeGoAlertsBtn'),
         alertsBtn: document.getElementById('alertsBtn'),
+        friendsBtn: document.getElementById('friendsBtn'),
+        friendsPanel: document.getElementById('friendsPanel'),
+        refreshFriendsBtn: document.getElementById('refreshFriendsBtn'),
+        backFromFriendsBtn: document.getElementById('backFromFriendsBtn'),
+        myQrContainer: document.getElementById('myQrContainer'),
+        myQrIdentity: document.getElementById('myQrIdentity'),
+        scanQrBtn: document.getElementById('scanQrBtn'),
+        stopQrBtn: document.getElementById('stopQrBtn'),
+        qrFileInput: document.getElementById('qrFileInput'),
+        qrVideoWrap: document.getElementById('qrVideoWrap'),
+        qrVideo: document.getElementById('qrVideo'),
+        qrCanvas: document.getElementById('qrCanvas'),
+        qrScanStatus: document.getElementById('qrScanStatus'),
+        friendRequestsList: document.getElementById('friendRequestsList'),
+        friendsList: document.getElementById('friendsList'),
         alertsPanel: document.getElementById('alertsPanel'),
         refreshAlertsBtn: document.getElementById('refreshAlertsBtn'),
         backFromAlertsBtn: document.getElementById('backFromAlertsBtn'),
@@ -3228,6 +3328,15 @@
               renderAlerts(currentAlerts, true);
               playTone(880, 0.12, 'square');
               triggerAlert('crime', prefix + ' (' + distLabel + ' AWAY): ' + a.text, null);
+            } else if (msg.type === 'friend_request_received' && msg.from) {
+              const via = msg.source === 'qr' ? 'QR SCAN' : 'SAVED CHAT';
+              triggerAlert('match', 'Friend Request from ' + (msg.from.name || msg.from.handle) + ' (' + via + ')', null);
+              loadFriends(true);
+            } else if (msg.type === 'friend_request_accepted' && msg.friend) {
+              triggerAlert('match', (msg.friend.name || msg.friend.handle) + ' accepted your friend request!', null);
+              loadFriends(true);
+            } else if (msg.type === 'friends_updated') {
+              loadFriends(true);
             } else if (msg.type === 'alerts_updated') {
               if (!el.alertsPanel.classList.contains('hidden') || state.myGps) loadAlerts(true);
             } else if (msg.type === 'admin_notice' && msg.message) {
@@ -3727,6 +3836,8 @@
         el.composerWrap.classList.add('hidden');
         el.chatListPanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
+        if (typeof stopQrScanner === 'function') stopQrScanner();
         el.mapPanel.classList.add('hidden');
         el.homePanel.classList.remove('hidden');
         setActiveNavTab(el.homeBtn);
@@ -3753,6 +3864,8 @@
         el.composerWrap.classList.remove('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
+        if (typeof stopQrScanner === 'function') stopQrScanner();
         el.chatListPanel.classList.add('hidden');
         el.mapPanel.classList.add('hidden');
         applyChatModeButtons();
@@ -3767,6 +3880,8 @@
         el.composerWrap.classList.remove('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
+        if (typeof stopQrScanner === 'function') stopQrScanner();
         el.chatListPanel.classList.add('hidden');
         el.mapPanel.classList.add('hidden');
         applyChatModeButtons();
@@ -3780,6 +3895,8 @@
         el.composerWrap.classList.add('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
+        if (typeof stopQrScanner === 'function') stopQrScanner();
         el.mapPanel.classList.add('hidden');
         el.chatListPanel.classList.remove('hidden');
         setActiveNavTab(el.chatListBtn);
@@ -3793,6 +3910,8 @@
         el.composerWrap.classList.add('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
+        if (typeof stopQrScanner === 'function') stopQrScanner();
         el.chatListPanel.classList.add('hidden');
         el.mapPanel.classList.remove('hidden');
         setActiveNavTab(el.mapBtn);
@@ -3801,6 +3920,9 @@
 
       let selectedAlertType = 'crime';
       let currentAlerts = [];
+      let friendsData = { friends: [], incomingRequests: [], outgoingRequests: [] };
+      let qrStream = null;
+      let qrRafId = null;
 
       function sendLiveCoords(lat, lng) {
         if (liveWs && liveWs.readyState === 1 && typeof lat === 'number' && !isNaN(lat) && typeof lng === 'number' && !isNaN(lng)) {
@@ -3865,6 +3987,294 @@
         el.alertWordCount.textContent = words + ' / 20 WORDS';
         el.alertWordCount.style.color = over ? '#ff5b6e' : 'var(--amber)';
         el.alertSubmitBtn.disabled = words === 0 || over;
+      }
+
+      function showFriendsView() {
+        stopRadarSpin();
+        state.inSavedChatMode = false;
+        document.body.classList.remove('home-mode');
+        el.homeLanding.classList.add('hidden');
+        el.cardsGrid.classList.add('hidden');
+        el.chatBox.classList.add('hidden');
+        el.composerWrap.classList.add('hidden');
+        el.chatListPanel.classList.add('hidden');
+        el.mapPanel.classList.add('hidden');
+        el.alertsPanel.classList.add('hidden');
+        el.friendsPanel.classList.remove('hidden');
+        setActiveNavTab(el.friendsBtn);
+        renderMyProfileQr();
+        loadFriends(false);
+      }
+
+      function renderMyProfileQr() {
+        if (!el.myQrContainer) return;
+        const payload = 'SPIDEY-FRIEND:' + (state.myClientId || '');
+        el.myQrIdentity.textContent = (state.myName || 'SPIDEY') + ' · ' + (state.myHandle || '');
+        if (typeof qrcode === 'function') {
+          try {
+            const qr = qrcode(0, 'M');
+            qr.addData(payload);
+            qr.make();
+            el.myQrContainer.innerHTML = qr.createSvgTag(4, 2);
+            return;
+          } catch (_) {}
+        }
+        el.myQrContainer.textContent = payload;
+      }
+
+      function stopQrScanner() {
+        if (qrRafId) {
+          cancelAnimationFrame(qrRafId);
+          qrRafId = null;
+        }
+        if (qrStream) {
+          try { qrStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+          qrStream = null;
+        }
+        if (el.qrVideo) el.qrVideo.srcObject = null;
+        if (el.qrVideoWrap) el.qrVideoWrap.classList.add('hidden');
+        if (el.stopQrBtn) el.stopQrBtn.classList.add('hidden-btn');
+        if (el.scanQrBtn) el.scanQrBtn.classList.remove('hidden-btn');
+      }
+
+      async function handleScannedQrPayload(raw) {
+        const txt = String(raw || '').trim();
+        if (!txt.startsWith('SPIDEY-FRIEND:')) {
+          el.qrScanStatus.textContent = 'INVALID QR: NOT A SPIDEY PROFILE QR CODE.';
+          return false;
+        }
+        const targetId = txt.slice('SPIDEY-FRIEND:'.length).trim();
+        if (!targetId) {
+          el.qrScanStatus.textContent = 'INVALID QR: EMPTY SPIDEY ID.';
+          return false;
+        }
+        if (targetId === state.myClientId) {
+          el.qrScanStatus.textContent = 'THAT IS YOUR OWN QR CODE!';
+          return false;
+        }
+        stopQrScanner();
+        el.qrScanStatus.textContent = 'SENDING FRIEND REQUEST...';
+        await sendFriendRequest(targetId, 'qr');
+        return true;
+      }
+
+      async function startQrScanner() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          el.qrScanStatus.textContent = 'CAMERA NOT SUPPORTED HERE. USE UPLOAD QR IMAGE INSTEAD.';
+          return;
+        }
+        stopQrScanner();
+        try {
+          qrStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          el.qrVideo.srcObject = qrStream;
+          await el.qrVideo.play();
+          el.qrVideoWrap.classList.remove('hidden');
+          el.stopQrBtn.classList.remove('hidden-btn');
+          el.scanQrBtn.classList.add('hidden-btn');
+          el.qrScanStatus.textContent = 'POINT CAMERA AT ANOTHER SPIDEY QR CODE...';
+
+          const ctx = el.qrCanvas.getContext('2d', { willReadFrequently: true });
+          const scanFrame = async function () {
+            if (!qrStream) return;
+            if (el.qrVideo.readyState === el.qrVideo.HAVE_ENOUGH_DATA) {
+              el.qrCanvas.width = el.qrVideo.videoWidth;
+              el.qrCanvas.height = el.qrVideo.videoHeight;
+              ctx.drawImage(el.qrVideo, 0, 0, el.qrCanvas.width, el.qrCanvas.height);
+              if (typeof jsQR === 'function') {
+                const imgData = ctx.getImageData(0, 0, el.qrCanvas.width, el.qrCanvas.height);
+                const code = jsQR(imgData.data, imgData.width, imgData.height);
+                if (code && code.data) {
+                  const ok = await handleScannedQrPayload(code.data);
+                  if (ok) return;
+                }
+              }
+            }
+            qrRafId = requestAnimationFrame(scanFrame);
+          };
+          qrRafId = requestAnimationFrame(scanFrame);
+        } catch (err) {
+          el.qrScanStatus.textContent = 'CAMERA PERMISSION DENIED. USE UPLOAD QR IMAGE INSTEAD.';
+          stopQrScanner();
+        }
+      }
+
+      async function sendFriendRequest(targetClientId, source) {
+        const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+        if (!isHttp) {
+          showToast('Deploy on server to send live friend requests.');
+          return;
+        }
+        try {
+          const res = await fetch('/api/friends/request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fromClientId: state.myClientId,
+              toClientId: targetClientId,
+              source
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            const msg = data.error || 'Could not send friend request.';
+            if (el.qrScanStatus) el.qrScanStatus.textContent = msg.toUpperCase();
+            showToast(msg);
+            return;
+          }
+          const okMsg = data.autoAccepted ? 'You are now Spidey friends!' : (data.alreadyPending ? 'Friend request already sent!' : 'Friend request sent!');
+          if (el.qrScanStatus) el.qrScanStatus.textContent = okMsg.toUpperCase();
+          showToast(okMsg);
+          loadFriends(true);
+        } catch (_) {
+          showToast('Network error sending friend request.');
+        }
+      }
+
+      async function loadFriends(silent) {
+        const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+        if (!isHttp || !state.myClientId) {
+          renderFriends();
+          return;
+        }
+        if (!silent && el.friendsList) {
+          el.friendsList.innerHTML = '<div class="muted" style="padding:12px;">LOADING FRIENDS...</div>';
+        }
+        try {
+          const res = await fetch('/api/friends?clientId=' + encodeURIComponent(state.myClientId));
+          if (res.ok) {
+            friendsData = await res.json();
+            renderFriends();
+            renderChatList();
+          }
+        } catch (_) {}
+      }
+
+      function openFriendChat(friend) {
+        let entry = state.savedChats.find((c) => c.partnerClientId && c.partnerClientId === friend.clientId);
+        if (!entry) {
+          entry = {
+            id: 'friend_' + friend.clientId,
+            partnerClientId: friend.clientId,
+            partnerHandle: friend.handle || 'SPIDEY',
+            partnerName: friend.name || friend.handle || 'SPIDEY',
+            partnerUnveiled: true,
+            partnerIntro: 'Spidey Friend',
+            partnerHasBadge: false,
+            partnerCountry: (friend.country && friend.country.name) || 'UNKNOWN',
+            partnerCountryCode: (friend.country && friend.country.code) || '',
+            partnerAvatarId: typeof friend.avatarId === 'number' ? friend.avatarId : 0,
+            personaIndex: 0,
+            online: Boolean(friend.online),
+            messages: [],
+            updatedAt: nowTime()
+          };
+          state.savedChats.unshift(entry);
+          persistSavedChats();
+          renderChatList();
+        }
+        openSavedChat(entry);
+      }
+
+      function renderFriends() {
+        const friends = Array.isArray(friendsData.friends) ? friendsData.friends : [];
+        const incoming = Array.isArray(friendsData.incomingRequests) ? friendsData.incomingRequests : [];
+        const outgoing = Array.isArray(friendsData.outgoingRequests) ? friendsData.outgoingRequests : [];
+        if (el.friendsBtn) {
+          el.friendsBtn.textContent = 'FRIENDS (' + friends.length + ')' + (incoming.length ? ' · ' + incoming.length + ' REQ' : '');
+        }
+        if (el.friendRequestsList) {
+          el.friendRequestsList.innerHTML = '';
+          if (!incoming.length && !outgoing.length) {
+            el.friendRequestsList.innerHTML = '<div class="muted" style="padding:8px 12px;">NO PENDING FRIEND REQUESTS.</div>';
+          }
+          incoming.forEach((r) => {
+            const p = r.profile || {};
+            const card = document.createElement('div');
+            card.className = 'alert-card';
+            const row = document.createElement('div');
+            row.className = 'alert-profile-req-row';
+            const info = document.createElement('span');
+            info.textContent = (p.name || p.handle || 'SPIDEY') + ' · ' + ((p.country && p.country.name) || 'UNKNOWN') + ' (VIA ' + (r.source === 'qr' ? 'QR SCAN' : 'SAVED CHAT') + ')';
+            const btns = document.createElement('div');
+            btns.style.display = 'flex';
+            btns.style.gap = '6px';
+            const acc = document.createElement('button');
+            acc.type = 'button';
+            acc.className = 'btn btn-sm btn-primary';
+            acc.textContent = 'ACCEPT';
+            const dec = document.createElement('button');
+            dec.type = 'button';
+            dec.className = 'btn btn-sm';
+            dec.textContent = 'DECLINE';
+            async function respond(accept) {
+              acc.disabled = true; dec.disabled = true;
+              await fetch('/api/friends/respond', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clientId: state.myClientId, fromClientId: r.fromClientId, accept })
+              });
+              loadFriends(true);
+            }
+            acc.addEventListener('click', function () { respond(true); });
+            dec.addEventListener('click', function () { respond(false); });
+            btns.appendChild(acc);
+            btns.appendChild(dec);
+            row.appendChild(info);
+            row.appendChild(btns);
+            card.appendChild(row);
+            el.friendRequestsList.appendChild(card);
+          });
+          outgoing.forEach((r) => {
+            const p = r.profile || {};
+            const card = document.createElement('div');
+            card.className = 'alert-card';
+            card.textContent = '⏳ SENT TO ' + (p.name || p.handle || 'SPIDEY') + ' (' + (r.source === 'qr' ? 'QR SCAN' : 'SAVED CHAT') + ')';
+            el.friendRequestsList.appendChild(card);
+          });
+        }
+        if (el.friendsList) {
+          el.friendsList.innerHTML = '';
+          if (!friends.length) {
+            el.friendsList.innerHTML = '<div class="muted" style="padding:8px 12px;">NO FRIENDS YET. SCAN A SPIDEY QR CODE OR SAVE A CHAT TO ADD FRIENDS.</div>';
+            return;
+          }
+          friends.forEach((f) => {
+            const card = document.createElement('div');
+            card.className = 'alert-card';
+            const row = document.createElement('div');
+            row.className = 'alert-profile-req-row';
+            const info = document.createElement('div');
+            const av = AVATARS[f.avatarId] || AVATARS[0];
+            info.innerHTML = '<strong style="color:' + av.color + '">' + escapeHtml(f.name || f.handle || 'SPIDEY') + '</strong> <span class="muted">· ' + escapeHtml((f.country && f.country.name) || 'UNKNOWN') + ' · ' + (f.online ? '🟢 ONLINE' : '⚫ OFFLINE') + '</span>';
+            const btns = document.createElement('div');
+            btns.style.display = 'flex';
+            btns.style.gap = '6px';
+            const chatBtn = document.createElement('button');
+            chatBtn.type = 'button';
+            chatBtn.className = 'btn btn-sm btn-primary';
+            chatBtn.textContent = 'CHAT';
+            chatBtn.addEventListener('click', function () { openFriendChat(f); });
+            const remBtn = document.createElement('button');
+            remBtn.type = 'button';
+            remBtn.className = 'btn btn-sm';
+            remBtn.textContent = 'UNFRIEND';
+            remBtn.addEventListener('click', async function () {
+              if (!confirm('Remove ' + (f.name || 'this Spidey') + ' from friends?')) return;
+              await fetch('/api/friends/remove', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clientId: state.myClientId, targetClientId: f.clientId })
+              });
+              loadFriends(true);
+            });
+            btns.appendChild(chatBtn);
+            btns.appendChild(remBtn);
+            row.appendChild(info);
+            row.appendChild(btns);
+            card.appendChild(row);
+            el.friendsList.appendChild(card);
+          });
+        }
       }
 
       function showAlertsView() {
@@ -4475,6 +4885,20 @@
           });
 
           btn.appendChild(profBtn);
+          if (c.partnerClientId && c.partnerClientId !== state.myClientId) {
+            const isFriend = (friendsData.friends || []).some((f) => f.clientId === c.partnerClientId);
+            const isPending = (friendsData.outgoingRequests || []).some((r) => r.toClientId === c.partnerClientId);
+            const frBtn = document.createElement('button');
+            frBtn.type = 'button';
+            frBtn.className = 'btn btn-sm' + (!isFriend && !isPending ? ' btn-primary' : '');
+            frBtn.textContent = isFriend ? '✅ FRIEND' : (isPending ? '⏳ SENT' : '+ ADD FRIEND');
+            frBtn.disabled = isFriend || isPending;
+            frBtn.addEventListener('click', function (ev) {
+              ev.stopPropagation();
+              sendFriendRequest(c.partnerClientId, 'saved_chat');
+            });
+            btn.appendChild(frBtn);
+          }
           btn.addEventListener('click', function () { openSavedChat(c); });
           el.chatListItems.appendChild(btn);
         });
@@ -4594,6 +5018,35 @@
       el.homeGoChatsBtn.addEventListener('click', showChatListView);
       el.homeGoAlertsBtn.addEventListener('click', showAlertsView);
       el.alertsBtn.addEventListener('click', showAlertsView);
+      if (el.friendsBtn) el.friendsBtn.addEventListener('click', showFriendsView);
+      if (el.refreshFriendsBtn) el.refreshFriendsBtn.addEventListener('click', function () { loadFriends(false); });
+      if (el.backFromFriendsBtn) el.backFromFriendsBtn.addEventListener('click', showLiveChatView);
+      if (el.scanQrBtn) el.scanQrBtn.addEventListener('click', startQrScanner);
+      if (el.stopQrBtn) el.stopQrBtn.addEventListener('click', stopQrScanner);
+      if (el.qrFileInput) {
+        el.qrFileInput.addEventListener('change', function () {
+          const file = el.qrFileInput.files && el.qrFileInput.files[0];
+          if (!file) return;
+          const img = new Image();
+          img.onload = function () {
+            const ctx = el.qrCanvas.getContext('2d');
+            el.qrCanvas.width = img.width;
+            el.qrCanvas.height = img.height;
+            ctx.drawImage(img, 0, 0);
+            if (typeof jsQR === 'function') {
+              const imgData = ctx.getImageData(0, 0, img.width, img.height);
+              const code = jsQR(imgData.data, imgData.width, imgData.height);
+              if (code && code.data) {
+                handleScannedQrPayload(code.data);
+                return;
+              }
+            }
+            el.qrScanStatus.textContent = 'COULD NOT READ QR CODE FROM IMAGE.';
+          };
+          img.src = URL.createObjectURL(file);
+          el.qrFileInput.value = '';
+        });
+      }
       el.backFromAlertsBtn.addEventListener('click', showChatView);
       el.refreshAlertsBtn.addEventListener('click', function () {
         acquireAlertGps().then(function () { loadAlerts(false); });
@@ -5794,6 +6247,7 @@
 
       loadNotifSettings();
       loadBlocked();
+      setTimeout(function () { loadFriends(true); }, 600);
       loadSavedChats();
       appendSystem('WELCOME TO SPIDEY TRACKER. YOUR NAME STAYS HIDDEN UNTIL YOU SAVE THE CHAT.');
       renderCards();

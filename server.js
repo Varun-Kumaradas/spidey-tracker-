@@ -34,6 +34,56 @@ const pendingDirectMessages = new Map();
 const bannedClients = new Set();
 const bannedIps = new Set();
 const registeredNames = new Map();
+const profilesByClientId = new Map(); // clientId -> { clientId, name, handle, avatarId, country, updatedAt }
+const friendRequests = []; // { id, fromClientId, toClientId, source: 'qr'|'saved_chat', createdAt }
+let friendReqSeq = 1;
+const friendsMap = new Map(); // clientId -> Set<friendClientId>
+
+function upsertClientProfile(clientId, data) {
+  const cid = String(clientId || '').trim();
+  if (!cid) return;
+  const prev = profilesByClientId.get(cid) || {};
+  profilesByClientId.set(cid, {
+    clientId: cid,
+    name: String((data && data.name) || prev.name || 'SPIDEY').slice(0, 60),
+    handle: String((data && data.handle) || prev.handle || 'SPIDEY #ANON').slice(0, 40),
+    avatarId: typeof (data && data.avatarId) === 'number' ? data.avatarId : (typeof prev.avatarId === 'number' ? prev.avatarId : 0),
+    country: (data && data.country && typeof data.country === 'object') ? data.country : (prev.country || { code: '', name: 'UNKNOWN' }),
+    updatedAt: new Date().toISOString()
+  });
+}
+
+function getFriendProfile(clientId) {
+  const cid = String(clientId || '').trim();
+  if (!cid) return null;
+  let online = false;
+  let live = null;
+  for (const c of wss.clients) {
+    if (c.readyState === 1 && c.clientId === cid) {
+      online = true;
+      live = c;
+      break;
+    }
+  }
+  const stored = profilesByClientId.get(cid);
+  return {
+    clientId: cid,
+    name: (live && live.name) || (stored && stored.name) || 'SPIDEY',
+    handle: (live && live.handle) || (stored && stored.handle) || 'SPIDEY #ANON',
+    avatarId: (live && typeof live.avatarId === 'number') ? live.avatarId : (stored && typeof stored.avatarId === 'number' ? stored.avatarId : 0),
+    country: (live && live.country) || (stored && stored.country) || { code: '', name: 'UNKNOWN' },
+    online
+  };
+}
+
+function sendToClientId(clientId, payloadObj) {
+  const raw = JSON.stringify(payloadObj);
+  for (const c of wss.clients) {
+    if (c.readyState === 1 && c.clientId === clientId) {
+      c.send(raw);
+    }
+  }
+}
 
 function claimSpideyName({ name, clientId, handle, avatarId, country }) {
   const norm = String(name || '').trim().toUpperCase().slice(0, 24);
@@ -292,6 +342,7 @@ app.post('/api/names/claim', (req, res) => {
   if (!result.ok) {
     return res.status(409).json(result);
   }
+  upsertClientProfile(req.body.clientId, { name: result.name, handle: req.body.handle, avatarId: req.body.avatarId, country: req.body.country });
   res.json(result);
 });
 
@@ -473,6 +524,100 @@ app.post('/api/alerts/:id/comments', (req, res) => {
   res.status(201).json({ ok: true, comment, alert: serializeAlert(alert, null, null, clientId) });
 });
 
+// --- Friend System (QR Scan & Saved Chat Only) ---
+app.get('/api/friends', (req, res) => {
+  const clientId = String(req.query.clientId || '').trim();
+  if (!clientId) return res.status(400).json({ error: 'Missing clientId' });
+  const set = friendsMap.get(clientId) || new Set();
+  const friends = Array.from(set).map((fid) => getFriendProfile(fid)).filter(Boolean);
+  const incomingRequests = friendRequests
+    .filter((r) => r.toClientId === clientId)
+    .map((r) => ({ id: r.id, fromClientId: r.fromClientId, source: r.source, createdAt: r.createdAt, profile: getFriendProfile(r.fromClientId) }));
+  const outgoingRequests = friendRequests
+    .filter((r) => r.fromClientId === clientId)
+    .map((r) => ({ id: r.id, toClientId: r.toClientId, source: r.source, createdAt: r.createdAt, profile: getFriendProfile(r.toClientId) }));
+  res.json({ friends, incomingRequests, outgoingRequests });
+});
+
+app.post('/api/friends/request', (req, res) => {
+  const cleanIp = getCleanIp(req);
+  const fromClientId = String(req.body.fromClientId || '').trim().slice(0, 80);
+  const toClientId = String(req.body.toClientId || '').trim().slice(0, 80);
+  const source = req.body.source === 'qr' ? 'qr' : (req.body.source === 'saved_chat' ? 'saved_chat' : '');
+  if ((cleanIp && bannedIps.has(cleanIp)) || (fromClientId && bannedClients.has(fromClientId))) {
+    return res.status(403).json({ error: 'You are banned.' });
+  }
+  if (!source) {
+    return res.status(403).json({ error: 'Friend requests are only allowed via QR scan or Saved Chat.' });
+  }
+  if (!fromClientId || !toClientId) return res.status(400).json({ error: 'Missing Spidey ID.' });
+  if (fromClientId === toClientId) return res.status(400).json({ error: 'You cannot add yourself as a friend.' });
+  const fromSet = friendsMap.get(fromClientId);
+  if (fromSet && fromSet.has(toClientId)) {
+    return res.status(400).json({ error: 'Already friends with this Spidey.' });
+  }
+  if (friendRequests.some((r) => r.fromClientId === fromClientId && r.toClientId === toClientId)) {
+    return res.json({ ok: true, alreadyPending: true });
+  }
+  const reverseIdx = friendRequests.findIndex((r) => r.fromClientId === toClientId && r.toClientId === fromClientId);
+  if (reverseIdx >= 0) {
+    friendRequests.splice(reverseIdx, 1);
+    if (!friendsMap.has(fromClientId)) friendsMap.set(fromClientId, new Set());
+    if (!friendsMap.has(toClientId)) friendsMap.set(toClientId, new Set());
+    friendsMap.get(fromClientId).add(toClientId);
+    friendsMap.get(toClientId).add(fromClientId);
+    sendToClientId(toClientId, { type: 'friend_request_accepted', friend: getFriendProfile(fromClientId) });
+    sendToClientId(fromClientId, { type: 'friends_updated' });
+    sendToClientId(toClientId, { type: 'friends_updated' });
+    return res.json({ ok: true, autoAccepted: true });
+  }
+  const reqObj = {
+    id: 'fr_' + (friendReqSeq++),
+    fromClientId,
+    toClientId,
+    source,
+    createdAt: new Date().toISOString()
+  };
+  friendRequests.unshift(reqObj);
+  sendToClientId(toClientId, {
+    type: 'friend_request_received',
+    from: getFriendProfile(fromClientId),
+    source
+  });
+  sendToClientId(fromClientId, { type: 'friends_updated' });
+  sendToClientId(toClientId, { type: 'friends_updated' });
+  res.status(201).json({ ok: true, request: reqObj });
+});
+
+app.post('/api/friends/respond', (req, res) => {
+  const clientId = String(req.body.clientId || '').trim();
+  const fromClientId = String(req.body.fromClientId || '').trim();
+  const accept = Boolean(req.body.accept);
+  const idx = friendRequests.findIndex((r) => r.fromClientId === fromClientId && r.toClientId === clientId);
+  if (idx === -1) return res.status(404).json({ error: 'Friend request not found.' });
+  friendRequests.splice(idx, 1);
+  if (accept) {
+    if (!friendsMap.has(clientId)) friendsMap.set(clientId, new Set());
+    if (!friendsMap.has(fromClientId)) friendsMap.set(fromClientId, new Set());
+    friendsMap.get(clientId).add(fromClientId);
+    friendsMap.get(fromClientId).add(clientId);
+    sendToClientId(fromClientId, { type: 'friend_request_accepted', friend: getFriendProfile(clientId) });
+  }
+  sendToClientId(clientId, { type: 'friends_updated' });
+  sendToClientId(fromClientId, { type: 'friends_updated' });
+  res.json({ ok: true, accepted: accept });
+});
+
+app.post('/api/friends/remove', (req, res) => {
+  const clientId = String(req.body.clientId || '').trim();
+  const targetClientId = String(req.body.targetClientId || '').trim();
+  if (friendsMap.has(clientId)) friendsMap.get(clientId).delete(targetClientId);
+  if (friendsMap.has(targetClientId)) friendsMap.get(targetClientId).delete(clientId);
+  sendToClientId(clientId, { type: 'friends_updated' });
+  sendToClientId(targetClientId, { type: 'friends_updated' });
+  res.json({ ok: true });
+});
+
 app.post('/api/alerts/:id/delete', (req, res) => {
   const clientId = String(req.body.clientId || '').trim();
   const idx = crimeAlerts.findIndex((a) => a.id === req.params.id);
@@ -606,6 +751,7 @@ wss.on('connection', (ws, req) => {
       if (typeof msg.intro === 'string') ws.intro = msg.intro.trim().slice(0, 200);
       if (typeof msg.avatarId === 'number') ws.avatarId = msg.avatarId;
       ws.badge = Boolean(msg.badge);
+      upsertClientProfile(ws.clientId, { name: ws.name, handle: ws.handle, avatarId: ws.avatarId, country: ws.country });
 
       if (ws.clientId && pendingDirectMessages.has(ws.clientId)) {
         const queued = pendingDirectMessages.get(ws.clientId) || [];
