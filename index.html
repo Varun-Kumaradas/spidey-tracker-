@@ -3799,6 +3799,15 @@
         acquireAlertGps().then(function () { loadAlerts(currentAlerts.length > 0); });
       }
 
+      function escapeHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
       function focusAlertOnMap(lat, lng, title) {
         showMapView();
         if (typeof setMapMode === 'function') setMapMode('street');
