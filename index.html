@@ -6723,6 +6723,12 @@
         el.toastBadge.textContent = category === 'crime' ? '3KM ALERT' : (category === 'proximity' ? '100M RADAR' : 'ALERT');
         el.toastConnectBtn.classList.toggle('hidden-btn', !nearbyMatch);
         el.toastText.textContent = message;
+        if (category === 'crime' || category === 'proximity') {
+          playTone(880, 0.05, 'square');
+          setTimeout(function () { playTone(1174, 0.07, 'square'); }, 65);
+        } else {
+          playTone(720, 0.045, 'triangle');
+        }
         clearTimeout(state.toastTimer);
         clearTimeout(state.toastLeaveTimer);
         el.toastAlert.classList.remove('is-leaving', 'hidden');
@@ -6968,19 +6974,67 @@
         connectWithPartner(cand.handle, cand.country, cand.code, cand.persona || STRANGER_POOL[0], cand.avatarId);
       });
 
-      // --- Global Click SFX ---
+      // --- Global Interaction SFX (Clicks, Taps, Typing, Forms, Selects, Backdrops) ---
+      let lastKeySfxAt = 0;
       document.addEventListener('click', function (ev) {
-        const target = ev.target && ev.target.closest
-          ? ev.target.closest('button, .btn, .home-tile-btn, .avatar-choice, .alert-type-pill, .saved-chat-item, .toggle-switch, .alert-photo-thumb, .chat-msg-img, #savedBarAvatarBox, #myAvatarWrap, #homeFriendsStat, label[for], label')
+        const raw = ev.target;
+        if (raw && raw.classList && raw.classList.contains('modal-backdrop')) {
+          playTone(360, 0.03, 'triangle');
+          return;
+        }
+        const target = raw && raw.closest
+          ? raw.closest('button, .btn, [role="button"], [role="tab"], .home-tile-btn, .avatar-choice, .alert-type-pill, .saved-chat-item, .saved-chat-card, .alert-card, .notif-row-btn, .toggle-switch, .alert-photo-thumb, .chat-msg-img, #savedBarAvatarBox, #myAvatarWrap, #homeFriendsStat, #globeCanvas, a, input, textarea, select, label[for], label')
           : null;
         if (!target || target.disabled) return;
-        if (target.classList && (target.classList.contains('btn-primary') || target.classList.contains('home-tile-btn'))) {
-          playTone(740, 0.045, 'square');
+        const tag = (target.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select') {
+          playTone(500, 0.02, 'triangle');
+          return;
+        }
+        if (target.classList && (target.classList.contains('btn-primary') || target.classList.contains('btn-save') || target.classList.contains('home-tile-btn') || target.classList.contains('friends-tab-btn'))) {
+          playTone(760, 0.045, 'square');
         } else if (target.classList && target.classList.contains('btn-danger')) {
           playTone(320, 0.055, 'sawtooth');
+        } else if (target.classList && target.classList.contains('toggle-switch')) {
+          playTone(680, 0.04, 'square');
         } else {
           playTone(580, 0.035, 'triangle');
         }
+      }, true);
+
+      document.addEventListener('keydown', function (ev) {
+        const now = Date.now();
+        if (ev.key === 'Escape') {
+          playTone(360, 0.03, 'triangle');
+          return;
+        }
+        const target = ev.target;
+        const tag = target && target.tagName ? target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea') {
+          if (ev.key === 'Enter') {
+            playTone(820, 0.04, 'square');
+            return;
+          }
+          if (now - lastKeySfxAt < 45) return;
+          lastKeySfxAt = now;
+          if (ev.key === 'Backspace' || ev.key === 'Delete') {
+            playTone(340, 0.018, 'triangle');
+          } else if (ev.key && ev.key.length === 1) {
+            playTone(440 + Math.floor(Math.random() * 60), 0.014, 'triangle');
+          }
+        }
+      }, true);
+
+      document.addEventListener('change', function (ev) {
+        const target = ev.target;
+        const tag = target && target.tagName ? target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'select' || tag === 'textarea') {
+          playTone(660, 0.04, 'triangle');
+        }
+      }, true);
+
+      document.addEventListener('submit', function () {
+        playTone(840, 0.05, 'square');
       }, true);
 
       // --- Init ---
