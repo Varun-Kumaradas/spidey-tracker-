@@ -251,10 +251,12 @@ app.post('/api/alerts', (req, res) => {
     return res.status(403).json({ error: 'You are banned from posting alerts.' });
   }
   const alertType = req.body.alertType === 'help' ? 'help' : 'crime';
-  const text = String(req.body.text || '').trim().replace(/\s+/g, ' ').slice(0, 240);
+  const text = String(req.body.text || '').trim().replace(/\s+/g, ' ');
+  const words = text ? text.split(/\s+/).length : 0;
   const lat = Number(req.body.lat);
   const lng = Number(req.body.lng);
-  if (!text) return res.status(400).json({ error: 'Please enter crime or help details.' });
+  if (words === 0) return res.status(400).json({ error: 'Please enter crime or help details.' });
+  if (words > 20) return res.status(400).json({ error: 'Report must be 20 words or fewer.' });
   if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
     return res.status(400).json({ error: 'Valid GPS location is required.' });
   }

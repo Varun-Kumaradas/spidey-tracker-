@@ -2356,11 +2356,12 @@
           <button class="alert-type-pill" id="alertTypeHelpBtn" type="button">🆘 ASK FOR HELP</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input class="text-input" id="alertTextInput" type="text" maxlength="240" placeholder="Describe the crime or help needed..." autocomplete="off" style="flex:1;min-width:180px;" />
-          <button class="btn btn-sm btn-primary" id="alertSubmitBtn" type="submit">SHARE LOCATION &amp; ALERT</button>
+          <input class="text-input" id="alertTextInput" type="text" maxlength="240" placeholder="Describe the crime or help needed (max 20 words)..." autocomplete="off" style="flex:1;min-width:180px;" />
+          <button class="btn btn-sm btn-primary" id="alertSubmitBtn" type="submit" disabled>SHARE LOCATION &amp; ALERT</button>
         </div>
         <div class="alert-loc-bar">
           <span id="alertLocStatus">📍 ACQUIRING LIVE GPS LOCATION...</span>
+          <span id="alertWordCount">0 / 20 WORDS</span>
           <span id="alertRadiusHint">NOTIFIES SPIDEYS WITHIN 3 KM</span>
         </div>
       </form>
@@ -2714,6 +2715,7 @@
         alertTypeHelpBtn: document.getElementById('alertTypeHelpBtn'),
         alertTextInput: document.getElementById('alertTextInput'),
         alertLocStatus: document.getElementById('alertLocStatus'),
+        alertWordCount: document.getElementById('alertWordCount'),
         alertRadiusHint: document.getElementById('alertRadiusHint'),
         alertSubmitBtn: document.getElementById('alertSubmitBtn'),
         alertsList: document.getElementById('alertsList'),
@@ -3130,7 +3132,7 @@
               triggerAlert('crime', prefix + ' (' + distLabel + ' AWAY): ' + a.text, null);
               if (!el.alertsPanel.classList.contains('hidden')) loadAlerts(true);
             } else if (msg.type === 'alerts_updated') {
-              if (!el.alertsPanel.classList.contains('hidden')) loadAlerts(true);
+              if (!el.alertsPanel.classList.contains('hidden') || state.myGps) loadAlerts(true);
             } else if (msg.type === 'admin_notice' && msg.message) {
               appendSystem('ADMIN NOTICE: ' + msg.message);
               triggerAlert('match', 'Admin: ' + msg.message);
@@ -3746,6 +3748,20 @@
         });
       }
 
+      function countAlertWords(str) {
+        const trimmed = String(str || '').trim();
+        if (!trimmed) return 0;
+        return trimmed.split(/\s+/).length;
+      }
+
+      function updateAlertWordCounter() {
+        const words = countAlertWords(el.alertTextInput.value);
+        const over = words > 20;
+        el.alertWordCount.textContent = words + ' / 20 WORDS';
+        el.alertWordCount.style.color = over ? '#ff5b6e' : 'var(--amber)';
+        el.alertSubmitBtn.disabled = words === 0 || over;
+      }
+
       function showAlertsView() {
         state.showingChatList = false;
         el.cardsGrid.classList.add('hidden');
@@ -3757,6 +3773,7 @@
         el.alertsPanel.classList.remove('hidden');
         setActiveNavTab(el.alertsBtn);
         updateAlertLocLabel();
+        updateAlertWordCounter();
         acquireAlertGps().then(function () { loadAlerts(); });
       }
 
@@ -3828,6 +3845,8 @@
       }
 
       function renderAlerts(alerts, hasCoords) {
+        const activeCount = (alerts || []).filter((a) => !a.resolved).length;
+        el.alertsBtn.textContent = activeCount > 0 ? ('CRIME / HELP (' + activeCount + ')') : 'CRIME / HELP';
         if (!hasCoords && !alerts.length) {
           el.alertsList.innerHTML = '<div class="muted" style="padding:16px;text-align:center;">ALLOW LOCATION ACCESS TO SEE CRIME &amp; HELP ALERTS WITHIN 3 KM OF YOU.</div>';
           return;
@@ -4147,10 +4166,16 @@
         el.alertTypeHelpBtn.classList.add('active-help');
         el.alertTypeCrimeBtn.classList.remove('active-crime');
       });
+      el.alertTextInput.addEventListener('input', updateAlertWordCounter);
+
       el.alertPostForm.addEventListener('submit', async function (e) {
         e.preventDefault();
         const text = el.alertTextInput.value.trim();
-        if (!text) return;
+        const words = countAlertWords(text);
+        if (words === 0 || words > 20) {
+          updateAlertWordCounter();
+          return;
+        }
         el.alertSubmitBtn.disabled = true;
         const gps = await acquireAlertGps();
         if (!gps) {
@@ -4176,6 +4201,7 @@
           });
           saveLocalAlerts(local);
           el.alertTextInput.value = '';
+          updateAlertWordCounter();
           el.alertRadiusHint.textContent = 'SAVED LOCALLY (PREVIEW MODE) · DEPLOY ON RENDER FOR LIVE 3KM ALERTS';
           loadAlerts(true);
           el.alertSubmitBtn.disabled = false;
@@ -4202,6 +4228,7 @@
           try { data = JSON.parse(raw); } catch (_) {}
           if (res.ok) {
             el.alertTextInput.value = '';
+            updateAlertWordCounter();
             el.alertRadiusHint.textContent = 'ALERT SENT · ' + (data.notifiedCount || 0) + ' SPIDEY(S) WITHIN 3KM NOTIFIED';
             loadAlerts(true);
           } else if (res.status === 404) {
