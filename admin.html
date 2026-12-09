@@ -219,6 +219,14 @@
           <div class="stat-label">BANNED USERS</div>
           <div class="stat-val" id="statBanned">0</div>
         </div>
+        <div class="stat-card">
+          <div class="stat-label">CRIME / HELP ALERTS</div>
+          <div class="stat-val" id="statAlerts">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">UNIQUE SPIDEY NAMES</div>
+          <div class="stat-val" id="statNames">0</div>
+        </div>
       </div>
 
       <div class="card">
@@ -247,6 +255,27 @@
               </tr>
             </thead>
             <tbody id="usersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+          <span style="font-family:var(--font-mono);font-size:12px;color:var(--accent);">ALL REGISTERED SPIDEY NAMES (NO DUPLICATES)</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Unique Name</th>
+                <th>Suit</th>
+                <th>Country</th>
+                <th>Status</th>
+                <th>Device ID</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="namesTbody"></tbody>
           </table>
         </div>
       </div>
@@ -288,6 +317,8 @@
         statQueue: document.getElementById('statQueue'),
         statBanned: document.getElementById('statBanned'),
         statAlerts: document.getElementById('statAlerts'),
+        statNames: document.getElementById('statNames'),
+        namesTbody: document.getElementById('namesTbody'),
         clearAlertsBtn: document.getElementById('clearAlertsBtn'),
         alertsAdminList: document.getElementById('alertsAdminList'),
         broadcastForm: document.getElementById('broadcastForm'),
@@ -328,6 +359,7 @@
           const totalBanned = (data.bannedClients || []).length + (data.bannedIps || []).length;
           el.statBanned.textContent = totalBanned;
           el.statAlerts.textContent = data.alertsCount || 0;
+          el.statNames.textContent = data.registeredNamesCount || 0;
           el.lastSyncPill.textContent = 'SYNCED ' + new Date().toLocaleTimeString();
 
           if (!data.users || !data.users.length) {
@@ -353,6 +385,31 @@
                       <button class="btn btn-sm btn-warn" onclick="adminAct('/api/admin/kick', {sessionId:'${esc(u.sessionId)}'}, 'User removed')">REMOVE</button>
                       <button class="btn btn-sm btn-danger" onclick="adminAct('/api/admin/ban', {sessionId:'${esc(u.sessionId)}', banIp:true}, 'User banned')">BAN</button>
                     </div>
+                  </td>
+                </tr>
+              `;
+            }).join('');
+          }
+
+          const names = data.registeredNames || [];
+          if (!names.length) {
+            el.namesTbody.innerHTML = '<tr><td colspan="6" class="muted">No Spidey names registered yet.</td></tr>';
+          } else {
+            el.namesTbody.innerHTML = names.map((n) => {
+              const suit = AVATAR_NAMES[n.avatarId] || 'CLASSIC';
+              const cLabel = n.country && n.country.name ? `${esc(n.country.code)} ${esc(n.country.name)}` : 'UNKNOWN';
+              const statusBadge = n.online
+                ? '<span class="badge connected">ONLINE</span>'
+                : '<span class="badge idle">OFFLINE</span>';
+              return `
+                <tr>
+                  <td><strong>${esc(n.name)}</strong> <span class="muted">(${esc(n.handle || 'SPIDEY')})</span></td>
+                  <td class="muted">${esc(suit)}</td>
+                  <td>${cLabel}</td>
+                  <td>${statusBadge}</td>
+                  <td class="muted">${esc(n.clientId || 'no-id')}</td>
+                  <td>
+                    <button class="btn btn-sm btn-warn" onclick="adminAct('/api/admin/names/release', {name:'${esc(n.name)}'}, 'Name released')">RELEASE</button>
                   </td>
                 </tr>
               `;

@@ -2444,6 +2444,7 @@
       <div class="modal-name-box">
         <label class="modal-name-label" for="userNameInput">YOUR NAME (HIDDEN UNTIL CHAT IS SAVED)</label>
         <input class="text-input" id="userNameInput" type="text" maxlength="24" placeholder="Enter your name (e.g. Peter)..." autocomplete="off" />
+        <div id="avatarNameError" style="display:none;color:#ff5b6e;font-size:11px;font-weight:800;margin-top:4px;"></div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
           <label class="modal-name-label" for="userIntroInput">PROFILE INTRO (MAX 10 WORDS)</label>
           <span class="card-meta" id="introWordCount">0 / 10 WORDS</span>
@@ -2683,6 +2684,7 @@
         avatarGrid: document.getElementById('avatarGrid'),
         selectedAvatarLabel: document.getElementById('selectedAvatarLabel'),
         userNameInput: document.getElementById('userNameInput'),
+        avatarNameError: document.getElementById('avatarNameError'),
         userIntroInput: document.getElementById('userIntroInput'),
         introWordCount: document.getElementById('introWordCount'),
         myIntroDisplay: document.getElementById('myIntroDisplay'),
@@ -3023,6 +3025,12 @@
             if (msg.type === 'online') {
               state.onlineCount = msg.count;
               el.onlineCounter.textContent = 'ONLINE: ' + msg.count;
+            } else if (msg.type === 'name_taken') {
+              el.avatarNameError.textContent = msg.message || 'SPIDEY NAME ALREADY TAKEN. CHOOSE A DIFFERENT NAME.';
+              el.avatarNameError.style.display = 'block';
+              renderAvatarPicker();
+              el.avatarModal.classList.remove('hidden');
+              el.userNameInput.focus();
             } else if (msg.type === 'identity') {
               state.myHandle = msg.handle;
               if (msg.country && msg.country.name && msg.country.name !== 'UNKNOWN') {
@@ -4397,10 +4405,44 @@
         el.introWordCount.textContent = words.length + ' / 10 WORDS';
       });
 
-      el.enterRelayBtn.addEventListener('click', function () {
+      el.userNameInput.addEventListener('input', function () {
+        el.avatarNameError.style.display = 'none';
+      });
+
+      el.enterRelayBtn.addEventListener('click', async function () {
         const entered = el.userNameInput.value.trim().toUpperCase();
+        const candidateName = entered || ('AGENT-' + state.myHandle.slice(-4));
         const introWords = clampToTenWords(el.userIntroInput.value);
-        state.myName = entered || ('AGENT-' + state.myHandle.slice(-4));
+        el.avatarNameError.style.display = 'none';
+
+        const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
+        if (isHttp) {
+          el.enterRelayBtn.disabled = true;
+          try {
+            const res = await fetch('/api/names/claim', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                name: candidateName,
+                clientId: state.myClientId,
+                handle: state.myHandle,
+                avatarId: state.myAvatarId,
+                country: { code: state.myCountryCode, name: state.myCountry }
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              el.avatarNameError.textContent = data.error || 'SPIDEY NAME ALREADY TAKEN. CHOOSE ANOTHER.';
+              el.avatarNameError.style.display = 'block';
+              el.enterRelayBtn.disabled = false;
+              el.userNameInput.focus();
+              return;
+            }
+          } catch (_) {}
+          el.enterRelayBtn.disabled = false;
+        }
+
+        state.myName = candidateName;
         state.hasGreatPowerBadge = false;
         state.myIntro = introWords.join(' ') || 'Friendly Spidey swinging through the multiverse.';
         saveDeviceProfile();

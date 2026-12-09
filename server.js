@@ -33,6 +33,43 @@ const clientsBySession = new Map();
 const pendingDirectMessages = new Map();
 const bannedClients = new Set();
 const bannedIps = new Set();
+const registeredNames = new Map();
+
+function claimSpideyName({ name, clientId, handle, avatarId, country }) {
+  const norm = String(name || '').trim().toUpperCase().slice(0, 24);
+  if (!norm) return { ok: false, error: 'Please enter a valid Spidey name.' };
+  const cid = String(clientId || '').trim().slice(0, 80);
+  const existing = registeredNames.get(norm);
+  if (existing && (!cid || existing.clientId !== cid)) {
+    return { ok: false, error: 'SPIDEY NAME "' + norm + '" IS ALREADY TAKEN. CHOOSE A DIFFERENT NAME.' };
+  }
+  for (const client of wss.clients) {
+    if (client.readyState !== 1) continue;
+    const cName = String(client.name || '').trim().toUpperCase();
+    if (cName === norm && (!cid || client.clientId !== cid)) {
+      return { ok: false, error: 'SPIDEY NAME "' + norm + '" IS ALREADY TAKEN. CHOOSE A DIFFERENT NAME.' };
+    }
+  }
+  if (cid) {
+    for (const [k, v] of registeredNames.entries()) {
+      if (v.clientId === cid && k !== norm) {
+        registeredNames.delete(k);
+      }
+    }
+  }
+  const now = new Date().toISOString();
+  registeredNames.set(norm, {
+    name: norm,
+    clientId: cid,
+    handle: String(handle || (existing && existing.handle) || 'SPIDEY').slice(0, 40),
+    avatarId: typeof avatarId === 'number' ? avatarId : (existing ? existing.avatarId : 0),
+    country: country && typeof country === 'object' ? country : (existing ? existing.country : { code: '', name: 'UNKNOWN' }),
+    registeredAt: existing ? existing.registeredAt : now,
+    lastSeen: now
+  });
+  return { ok: true, name: norm };
+}
+
 const crimeAlerts = [];
 let alertSeq = 1;
 
@@ -162,6 +199,13 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
     bannedIps: Array.from(bannedIps),
     alertsCount: crimeAlerts.length,
     alerts: crimeAlerts.map((a) => serializeAlert(a)),
+    registeredNamesCount: registeredNames.size,
+    registeredNames: Array.from(registeredNames.values()).map((entry) => {
+      const liveClient = entry.clientId ? clientsById.get(entry.clientId) : null;
+      return Object.assign({}, entry, {
+        online: Boolean(liveClient && liveClient.readyState === 1)
+      });
+    }),
     users
   });
 });
@@ -221,6 +265,30 @@ app.post('/api/admin/broadcast', requireAdmin, (req, res) => {
     }
   }
   res.json({ ok: true, sent });
+});
+
+// --- Unique Spidey Name Registry Endpoints ---
+app.post('/api/names/claim', (req, res) => {
+  const result = claimSpideyName({
+    name: req.body.name,
+    clientId: req.body.clientId,
+    handle: req.body.handle,
+    avatarId: req.body.avatarId,
+    country: req.body.country
+  });
+  if (!result.ok) {
+    return res.status(409).json(result);
+  }
+  res.json(result);
+});
+
+app.post('/api/admin/names/release', requireAdmin, (req, res) => {
+  const norm = String(req.body.name || '').trim().toUpperCase();
+  if (!norm || !registeredNames.has(norm)) {
+    return res.status(404).json({ error: 'Name not found' });
+  }
+  registeredNames.delete(norm);
+  res.json({ ok: true });
 });
 
 // --- Crime & Help 3km Radius Alert Endpoints ---
@@ -370,7 +438,20 @@ wss.on('connection', (ws, req) => {
         ws.clientId = cid;
         clientsById.set(cid, ws);
       }
-      if (typeof msg.name === 'string') ws.name = msg.name.trim().slice(0, 60);
+      if (typeof msg.name === 'string' && msg.name.trim()) {
+        const claim = claimSpideyName({
+          name: msg.name,
+          clientId: ws.clientId,
+          handle: ws.handle,
+          avatarId: typeof msg.avatarId === 'number' ? msg.avatarId : ws.avatarId,
+          country: ws.country
+        });
+        if (!claim.ok) {
+          ws.send(JSON.stringify({ type: 'name_taken', name: msg.name.trim().toUpperCase(), message: claim.error }));
+          return;
+        }
+        ws.name = claim.name;
+      }
       if (typeof msg.intro === 'string') ws.intro = msg.intro.trim().slice(0, 200);
       if (typeof msg.avatarId === 'number') ws.avatarId = msg.avatarId;
       ws.badge = Boolean(msg.badge);
