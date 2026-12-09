@@ -955,6 +955,37 @@
       background: var(--surface-alt);
     }
 
+    .alert-card.resolved {
+      opacity: 0.52;
+      filter: grayscale(0.88);
+      background: rgba(32, 36, 44, 0.78);
+      border-color: #4b5563;
+    }
+
+    body.theme-paper .alert-card.resolved {
+      background: #e1e4ea;
+      border-color: #9ca3af;
+    }
+
+    .alert-profile-box {
+      font-size: 11px;
+      color: var(--amber);
+      background: rgba(255, 196, 61, 0.08);
+      border-left: 3px solid var(--amber);
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .alert-profile-req-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     .alert-card-head {
       display: flex;
       align-items: center;
@@ -3950,7 +3981,7 @@
         el.alertsList.innerHTML = '';
         list.forEach((a) => {
           const card = document.createElement('div');
-          card.className = 'alert-card';
+          card.className = 'alert-card' + (a.resolved ? ' resolved' : '');
 
           const head = document.createElement('div');
           head.className = 'alert-card-head';
@@ -3968,7 +3999,7 @@
 
           const foot = document.createElement('div');
           foot.className = 'alert-card-foot';
-          const who = (a.authorName || a.handle || 'SPIDEY') + ' · ' + new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          const who = (a.handle || 'SPIDEY #ANON') + ' · ' + new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
           const leftSpan = document.createElement('span');
           leftSpan.textContent = who + ' · 📍 ' + Number(a.lat).toFixed(4) + ', ' + Number(a.lng).toFixed(4);
 
@@ -4073,12 +4104,36 @@
               });
               btns.appendChild(resBtn);
             }
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'btn btn-sm';
+            removeBtn.style.borderColor = '#ff5b6e';
+            removeBtn.style.color = '#ff5b6e';
+            removeBtn.textContent = 'REMOVE';
+            removeBtn.addEventListener('click', async function () {
+              if (!confirm('Remove this report?')) return;
+              if (!isHttp) {
+                const local = getLocalAlerts().filter((item) => item.id !== a.id);
+                saveLocalAlerts(local);
+                loadAlerts(true);
+                return;
+              }
+              removeBtn.disabled = true;
+              const r = await fetch('/api/alerts/' + encodeURIComponent(a.id) + '/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ clientId: state.myClientId })
+              });
+              if (r.ok) loadAlerts(true);
+              else removeBtn.disabled = false;
+            });
+            btns.appendChild(removeBtn);
           }
 
           const onMyWayList = Array.isArray(a.onMyWay) ? a.onMyWay : [];
           const iAmOnWay = Boolean(state.myClientId && onMyWayList.some((r) => r.clientId === state.myClientId));
 
-          if (!a.resolved) {
+          if (!isOwner && !a.resolved) {
             const onWayBtn = document.createElement('button');
             onWayBtn.type = 'button';
             onWayBtn.className = 'btn btn-sm alert-onway-btn' + (iAmOnWay ? ' active' : '');
@@ -4123,6 +4178,34 @@
             btns.appendChild(onWayBtn);
           }
 
+          if (!isOwner && !a.profileApproved) {
+            const reqProfBtn = document.createElement('button');
+            reqProfBtn.type = 'button';
+            reqProfBtn.className = 'btn btn-sm';
+            reqProfBtn.textContent = a.profileRequested ? '⏳ PROFILE REQUESTED' : '🪪 REQUEST PROFILE';
+            reqProfBtn.disabled = Boolean(a.profileRequested);
+            reqProfBtn.addEventListener('click', async function () {
+              if (!isHttp) {
+                const local = getLocalAlerts().map((item) => item.id === a.id ? Object.assign({}, item, { profileRequested: true }) : item);
+                saveLocalAlerts(local);
+                loadAlerts(true);
+                return;
+              }
+              reqProfBtn.disabled = true;
+              const r = await fetch('/api/alerts/' + encodeURIComponent(a.id) + '/request-profile', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  clientId: state.myClientId,
+                  handle: state.myHandle || 'SPIDEY #ANON'
+                })
+              });
+              if (r.ok) loadAlerts(true);
+              else reqProfBtn.disabled = false;
+            });
+            btns.appendChild(reqProfBtn);
+          }
+
           foot.appendChild(leftSpan);
           foot.appendChild(btns);
           card.appendChild(head);
@@ -4130,10 +4213,62 @@
           card.appendChild(foot);
           if (editForm) card.appendChild(editForm);
 
+          if (!isOwner && a.profileApproved && a.authorName) {
+            const profBox = document.createElement('div');
+            profBox.className = 'alert-profile-box';
+            const cName = a.country && a.country.name ? (' · ' + a.country.name) : '';
+            profBox.textContent = '🪪 PROFILE REVEALED: ' + a.authorName + cName;
+            card.appendChild(profBox);
+          }
+
+          if (isOwner && Array.isArray(a.profileRequests) && a.profileRequests.length > 0) {
+            const reqBox = document.createElement('div');
+            reqBox.className = 'alert-profile-box';
+            a.profileRequests.forEach((pr) => {
+              const row = document.createElement('div');
+              row.className = 'alert-profile-req-row';
+              const lbl = document.createElement('span');
+              lbl.textContent = '🪪 ' + (pr.handle || 'SPIDEY') + ' requested to see your profile';
+              const actWrap = document.createElement('div');
+              actWrap.style.display = 'flex';
+              actWrap.style.gap = '6px';
+              const appBtn = document.createElement('button');
+              appBtn.type = 'button';
+              appBtn.className = 'btn btn-sm btn-primary';
+              appBtn.textContent = 'APPROVE';
+              const decBtn = document.createElement('button');
+              decBtn.type = 'button';
+              decBtn.className = 'btn btn-sm';
+              decBtn.textContent = 'DECLINE';
+              async function respond(approve) {
+                appBtn.disabled = true;
+                decBtn.disabled = true;
+                if (!isHttp) {
+                  loadAlerts(true);
+                  return;
+                }
+                await fetch('/api/alerts/' + encodeURIComponent(a.id) + '/respond-profile', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ clientId: state.myClientId, targetClientId: pr.clientId, approve })
+                });
+                loadAlerts(true);
+              }
+              appBtn.addEventListener('click', function () { respond(true); });
+              decBtn.addEventListener('click', function () { respond(false); });
+              actWrap.appendChild(appBtn);
+              actWrap.appendChild(decBtn);
+              row.appendChild(lbl);
+              row.appendChild(actWrap);
+              reqBox.appendChild(row);
+            });
+            card.appendChild(reqBox);
+          }
+
           if (onMyWayList.length > 0) {
             const onWayBar = document.createElement('div');
             onWayBar.className = 'alert-onway-list';
-            const names = onMyWayList.map((r) => r.authorName || r.handle || 'SPIDEY').join(', ');
+            const names = onMyWayList.map((r) => r.handle || 'SPIDEY').join(', ');
             onWayBar.textContent = '🕷️ ON THE WAY (' + onMyWayList.length + '): ' + names;
             card.appendChild(onWayBar);
           }
@@ -4147,7 +4282,7 @@
             const meta = document.createElement('span');
             meta.className = 'alert-comment-meta';
             const cTime = c.createdAt ? new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
-            meta.textContent = (c.authorName || c.handle || 'SPIDEY') + (cTime ? ' · ' + cTime : '') + ':';
+            meta.textContent = (c.handle || 'SPIDEY #ANON') + (cTime ? ' · ' + cTime : '') + ':';
             const bodySpan = document.createElement('span');
             bodySpan.textContent = c.text || '';
             item.appendChild(meta);

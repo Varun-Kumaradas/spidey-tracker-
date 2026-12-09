@@ -74,27 +74,36 @@ const crimeAlerts = [];
 let alertSeq = 1;
 let commentSeq = 1;
 
-function serializeAlert(a, viewerLat, viewerLng) {
+function serializeAlert(a, viewerLat, viewerLng, viewerClientId, isAdmin) {
   let dist = null;
   if (typeof viewerLat === 'number' && !isNaN(viewerLat) && typeof viewerLng === 'number' && !isNaN(viewerLng)) {
     dist = Math.round(distanceMeters(a.lat, a.lng, viewerLat, viewerLng));
   }
+  const isOwner = Boolean(viewerClientId && a.clientId && viewerClientId === a.clientId);
+  const approvedList = Array.isArray(a.approvedProfileViewers) ? a.approvedProfileViewers : [];
+  const reqList = Array.isArray(a.profileRequests) ? a.profileRequests : [];
+  const profileApproved = Boolean(isAdmin || isOwner || (viewerClientId && approvedList.includes(viewerClientId)));
+  const profileRequested = Boolean(viewerClientId && reqList.some((r) => r.clientId === viewerClientId));
   return {
     id: a.id,
     alertType: a.alertType,
     clientId: a.clientId,
     handle: a.handle,
-    authorName: a.authorName,
+    authorName: profileApproved ? a.authorName : null,
     avatarId: a.avatarId,
-    country: a.country,
+    country: profileApproved ? a.country : null,
+    profileRevealed: profileApproved,
+    profileRequested,
+    profileApproved: Boolean(viewerClientId && approvedList.includes(viewerClientId)),
+    profileRequests: isOwner ? reqList : [],
     lat: a.lat,
     lng: a.lng,
     text: a.text,
     resolved: Boolean(a.resolved),
     editedAt: a.editedAt || null,
     createdAt: a.createdAt,
-    onMyWay: Array.isArray(a.onMyWay) ? a.onMyWay : [],
-    comments: Array.isArray(a.comments) ? a.comments : [],
+    onMyWay: Array.isArray(a.onMyWay) ? a.onMyWay.map((r) => ({ clientId: r.clientId, handle: r.handle, reactedAt: r.reactedAt })) : [],
+    comments: Array.isArray(a.comments) ? a.comments.map((c) => ({ id: c.id, clientId: c.clientId, handle: c.handle, text: c.text, createdAt: c.createdAt })) : [],
     distanceMeters: dist
   };
 }
@@ -202,7 +211,7 @@ app.get('/api/admin/overview', requireAdmin, (req, res) => {
     bannedClients: Array.from(bannedClients),
     bannedIps: Array.from(bannedIps),
     alertsCount: crimeAlerts.length,
-    alerts: crimeAlerts.map((a) => serializeAlert(a)),
+    alerts: crimeAlerts.map((a) => serializeAlert(a, null, null, null, true)),
     registeredNamesCount: registeredNames.size,
     registeredNames: Array.from(registeredNames.values()).map((entry) => {
       const liveClient = entry.clientId ? clientsById.get(entry.clientId) : null;
@@ -307,10 +316,10 @@ app.get('/api/alerts', (req, res) => {
     if (hasCoords) {
       const dist = distanceMeters(a.lat, a.lng, lat, lng);
       if (dist <= radiusMeters || (clientId && a.clientId === clientId)) {
-        list.push(serializeAlert(a, lat, lng));
+        list.push(serializeAlert(a, lat, lng, clientId));
       }
     } else if (clientId && a.clientId === clientId) {
-      list.push(serializeAlert(a));
+      list.push(serializeAlert(a, null, null, clientId));
     }
   }
   res.json({ hasCoords, radiusMeters, totalActive: crimeAlerts.length, alerts: list });
@@ -349,6 +358,8 @@ app.post('/api/alerts', (req, res) => {
     resolved: false,
     onMyWay: [],
     comments: [],
+    profileRequests: [],
+    approvedProfileViewers: [],
     createdAt: new Date().toISOString()
   };
 
@@ -365,14 +376,14 @@ app.post('/api/alerts', (req, res) => {
         notifiedCount += 1;
         client.send(JSON.stringify({
           type: 'crime_alert_nearby',
-          alert: serializeAlert(alert, client.coords.lat, client.coords.lng),
+          alert: serializeAlert(alert, client.coords.lat, client.coords.lng, client.clientId),
           distanceMeters: Math.round(dist)
         }));
       }
     }
   }
   broadcastAlertsUpdate();
-  res.status(201).json({ ok: true, notifiedCount, alert: serializeAlert(alert, lat, lng) });
+  res.status(201).json({ ok: true, notifiedCount, alert: serializeAlert(alert, lat, lng, clientId) });
 });
 
 app.post('/api/alerts/:id/edit', (req, res) => {
@@ -413,6 +424,9 @@ app.post('/api/alerts/:id/on-my-way', (req, res) => {
   if (!clientId) return res.status(400).json({ error: 'Missing clientId.' });
   const alert = crimeAlerts.find((a) => a.id === req.params.id);
   if (!alert) return res.status(404).json({ error: 'Alert not found' });
+  if (alert.clientId && alert.clientId === clientId) {
+    return res.status(400).json({ error: 'Post creator cannot react ON MY WAY.' });
+  }
   if (!Array.isArray(alert.onMyWay)) alert.onMyWay = [];
   const idx = alert.onMyWay.findIndex((r) => r.clientId === clientId);
   let active = false;
@@ -456,7 +470,66 @@ app.post('/api/alerts/:id/comments', (req, res) => {
   alert.comments.push(comment);
   if (alert.comments.length > 50) alert.comments.shift();
   broadcastAlertsUpdate();
-  res.status(201).json({ ok: true, comment, alert: serializeAlert(alert) });
+  res.status(201).json({ ok: true, comment, alert: serializeAlert(alert, null, null, clientId) });
+});
+
+app.post('/api/alerts/:id/delete', (req, res) => {
+  const clientId = String(req.body.clientId || '').trim();
+  const idx = crimeAlerts.findIndex((a) => a.id === req.params.id);
+  if (idx === -1) return res.status(404).json({ error: 'Alert not found' });
+  if (!crimeAlerts[idx].clientId || crimeAlerts[idx].clientId !== clientId) {
+    return res.status(403).json({ error: 'Only the Spidey who posted can remove this report.' });
+  }
+  crimeAlerts.splice(idx, 1);
+  broadcastAlertsUpdate();
+  res.json({ ok: true });
+});
+
+app.post('/api/alerts/:id/request-profile', (req, res) => {
+  const cleanIp = getCleanIp(req);
+  const clientId = String(req.body.clientId || '').trim().slice(0, 80);
+  if ((cleanIp && bannedIps.has(cleanIp)) || (clientId && bannedClients.has(clientId))) {
+    return res.status(403).json({ error: 'You are banned.' });
+  }
+  if (!clientId) return res.status(400).json({ error: 'Missing clientId.' });
+  const alert = crimeAlerts.find((a) => a.id === req.params.id);
+  if (!alert) return res.status(404).json({ error: 'Alert not found' });
+  if (alert.clientId && alert.clientId === clientId) {
+    return res.status(400).json({ error: 'Cannot request your own profile.' });
+  }
+  if (!Array.isArray(alert.profileRequests)) alert.profileRequests = [];
+  if (!Array.isArray(alert.approvedProfileViewers)) alert.approvedProfileViewers = [];
+  if (alert.approvedProfileViewers.includes(clientId)) {
+    return res.json({ ok: true, alreadyApproved: true, alert: serializeAlert(alert, null, null, clientId) });
+  }
+  if (!alert.profileRequests.some((r) => r.clientId === clientId)) {
+    alert.profileRequests.push({
+      clientId,
+      handle: String(req.body.handle || 'SPIDEY #ANON').trim().slice(0, 40),
+      requestedAt: new Date().toISOString()
+    });
+    broadcastAlertsUpdate();
+  }
+  res.json({ ok: true, alert: serializeAlert(alert, null, null, clientId) });
+});
+
+app.post('/api/alerts/:id/respond-profile', (req, res) => {
+  const clientId = String(req.body.clientId || '').trim();
+  const targetClientId = String(req.body.targetClientId || '').trim();
+  const approve = Boolean(req.body.approve);
+  const alert = crimeAlerts.find((a) => a.id === req.params.id);
+  if (!alert) return res.status(404).json({ error: 'Alert not found' });
+  if (!alert.clientId || alert.clientId !== clientId) {
+    return res.status(403).json({ error: 'Only the post creator can respond to profile requests.' });
+  }
+  if (!Array.isArray(alert.profileRequests)) alert.profileRequests = [];
+  if (!Array.isArray(alert.approvedProfileViewers)) alert.approvedProfileViewers = [];
+  alert.profileRequests = alert.profileRequests.filter((r) => r.clientId !== targetClientId);
+  if (approve && targetClientId && !alert.approvedProfileViewers.includes(targetClientId)) {
+    alert.approvedProfileViewers.push(targetClientId);
+  }
+  broadcastAlertsUpdate();
+  res.json({ ok: true, alert: serializeAlert(alert, null, null, clientId) });
 });
 
 app.post('/api/admin/alerts/delete', requireAdmin, (req, res) => {
