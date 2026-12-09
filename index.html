@@ -1194,10 +1194,11 @@
     }
 
     .saved-chat-item {
-      display: flex;
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
       align-items: center;
-      gap: 10px;
-      padding: 8px 10px;
+      gap: 12px;
+      padding: 10px 12px;
       background: var(--surface);
       border: 2px solid var(--border);
       box-shadow: 2px 2px 0 var(--ink);
@@ -1214,21 +1215,59 @@
     }
 
     .saved-chat-meta {
-      flex: 1;
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 4px;
     }
 
     .saved-chat-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
       font-size: 13px;
       font-weight: 800;
       color: var(--amber);
+    }
+
+    .saved-chat-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .saved-chat-country {
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--accent);
+      background: rgba(36, 184, 255, 0.1);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+    }
+
+    .saved-chat-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+
+    .saved-chat-bar.hidden {
+      display: none;
+    }
+
+    .saved-chat-bar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
     }
 
     .saved-chat-preview {
@@ -2503,14 +2542,25 @@
       </div>
     </section>
 
+    <!-- Compact Saved Chat Header (Profile Pic + Name + Country only) -->
+    <div class="saved-chat-bar hidden" id="savedChatBar">
+      <div class="saved-chat-bar-left">
+        <div class="avatar-box" id="savedBarAvatarBox" style="width:42px;height:42px;cursor:pointer;" title="Tap to view full profile">
+          <img id="savedBarAvatar" alt="Spidey Profile" src="" />
+        </div>
+        <div style="min-width:0;">
+          <div id="savedBarName" style="font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">---</div>
+          <div id="savedBarCountry" style="font-size:11px;color:var(--text-dim);">---</div>
+        </div>
+      </div>
+    </div>
+
     <!-- Terminal Chat Window -->
     <main class="chat-box">
-      <div class="chat-header">
-        <span id="sessionLabel">SESSION: IDLE</span>
-        <div class="topbar-controls">
-          <span id="privacyLabel">ZERO LOGS • COUNTRY-ONLY ID</span>
-          <button class="btn btn-sm hidden-btn" id="backToSavedListBtn" type="button">← ALL CHATS</button>
-        </div>
+      <div class="chat-header" id="chatWindowHeader" style="justify-content:flex-start;padding:6px 10px;">
+        <span id="sessionLabel" class="hidden"></span>
+        <span id="privacyLabel" class="hidden"></span>
+        <button class="btn btn-sm hidden-btn" id="backToSavedListBtn" type="button">← ALL CHATS</button>
       </div>
 
       <div class="chat-log" id="chatLog" aria-live="polite"></div>
@@ -2728,6 +2778,7 @@
           </div>
         </div>
         <div class="profile-actions">
+          <button class="btn btn-primary hidden-btn" id="profileAddFriendBtn" type="button">+ ADD FRIEND</button>
           <button class="btn btn-danger" id="blockProfileBtn" type="button">BLOCK PROFILE</button>
           <button class="btn" id="removeProfileBtn" type="button">REMOVE PROFILE</button>
         </div>
@@ -3018,6 +3069,12 @@
         mapStatusText: document.getElementById('mapStatusText'),
         mapQuickPills: document.getElementById('mapQuickPills'),
         cardsGrid: document.querySelector('.cards-grid'),
+        savedChatBar: document.getElementById('savedChatBar'),
+        savedBarAvatarBox: document.getElementById('savedBarAvatarBox'),
+        savedBarAvatar: document.getElementById('savedBarAvatar'),
+        savedBarName: document.getElementById('savedBarName'),
+        savedBarCountry: document.getElementById('savedBarCountry'),
+        profileAddFriendBtn: document.getElementById('profileAddFriendBtn'),
         composerWrap: document.querySelector('.composer-wrap'),
         chatBox: document.querySelector('.chat-box'),
         saveChatBtn: document.getElementById('saveChatBtn'),
@@ -3612,7 +3669,20 @@
           el.msgInput.placeholder = 'Type a message and press Enter...';
           el.sendBtn.disabled = false;
         }
-        const canSendPhoto = state.status === 'connected' && (state.currentChatSaved || state.inSavedChatMode);
+        if (el.savedChatBar) {
+          if (state.inSavedChatMode && state.status === 'connected') {
+            const sAv = AVATARS[state.partnerAvatarId] || AVATARS[0];
+            el.cardsGrid.classList.add('hidden');
+            el.savedChatBar.classList.remove('hidden');
+            el.savedBarAvatar.src = sAv.src;
+            el.savedBarName.textContent = (state.partnerUnveiled && state.partnerName) ? state.partnerName : (state.partnerHandle || 'SPIDEY');
+            el.savedBarName.style.color = sAv.color;
+            el.savedBarCountry.textContent = countryCodeToFlag(state.partnerCountryCode) + ' ' + (state.partnerCountry || 'UNKNOWN');
+          } else {
+            el.savedChatBar.classList.add('hidden');
+          }
+        }
+                const canSendPhoto = state.status === 'connected' && (state.currentChatSaved || state.inSavedChatMode);
         if (el.chatPhotoBtn) {
           el.chatPhotoBtn.classList.toggle('hidden-btn', !canSendPhoto);
           el.chatPhotoBtn.disabled = !canSendPhoto;
@@ -3931,6 +4001,7 @@
         el.composerWrap.classList.add('hidden');
         el.chatListPanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
         if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         if (typeof stopQrScanner === 'function') stopQrScanner();
         el.mapPanel.classList.add('hidden');
@@ -3940,6 +4011,8 @@
       }
 
       function applyChatModeButtons() {
+        const hdr = document.getElementById('chatWindowHeader');
+        if (hdr) hdr.style.display = state.inSavedChatMode ? 'flex' : 'none';
         const savedMode = state.inSavedChatMode;
         el.matchBtn.classList.toggle('hidden-btn', savedMode);
         el.saveChatBtn.classList.toggle('hidden-btn', savedMode || state.status !== 'connected');
@@ -3959,6 +4032,7 @@
         el.composerWrap.classList.remove('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
         if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         if (typeof stopQrScanner === 'function') stopQrScanner();
         el.chatListPanel.classList.add('hidden');
@@ -3970,11 +4044,13 @@
       function showSavedThreadView() {
         state.showingChatList = false;
         state.inSavedChatMode = true;
-        el.cardsGrid.classList.remove('hidden');
+        el.cardsGrid.classList.add('hidden');
+        if (el.savedChatBar) el.savedChatBar.classList.remove('hidden');
         el.chatBox.classList.remove('hidden');
         el.composerWrap.classList.remove('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
         if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         if (typeof stopQrScanner === 'function') stopQrScanner();
         el.chatListPanel.classList.add('hidden');
@@ -3990,6 +4066,7 @@
         el.composerWrap.classList.add('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
         if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         if (typeof stopQrScanner === 'function') stopQrScanner();
         el.mapPanel.classList.add('hidden');
@@ -4005,6 +4082,7 @@
         el.composerWrap.classList.add('hidden');
         el.homePanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
         if (el.friendsPanel) el.friendsPanel.classList.add('hidden');
         if (typeof stopQrScanner === 'function') stopQrScanner();
         el.chatListPanel.classList.add('hidden');
@@ -4161,6 +4239,7 @@
         el.chatListPanel.classList.add('hidden');
         el.mapPanel.classList.add('hidden');
         el.alertsPanel.classList.add('hidden');
+        if (el.savedChatBar && !state.inSavedChatMode) el.savedChatBar.classList.add('hidden');
         el.friendsPanel.classList.remove('hidden');
         setActiveNavTab(el.friendsBtn);
         renderMyProfileQr();
@@ -5043,9 +5122,18 @@
 
           const top = document.createElement('div');
           top.className = 'saved-chat-top';
-          top.innerHTML = '<span style="color:' + av.color + '">' + c.partnerName + '</span><span>' + countryCodeToFlag(c.partnerCountryCode) + ' ' + c.partnerCountry + '</span>';
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'saved-chat-name';
+          nameSpan.style.color = av.color;
+          nameSpan.textContent = c.partnerName || c.partnerHandle || 'SPIDEY';
+          const countrySpan = document.createElement('span');
+          countrySpan.className = 'saved-chat-country';
+          countrySpan.textContent = countryCodeToFlag(c.partnerCountryCode) + ' ' + (c.partnerCountry || 'UNKNOWN');
+          top.appendChild(nameSpan);
+          top.appendChild(countrySpan);
 
-          const last = c.messages && c.messages.length ? c.messages[c.messages.length - 1].text : 'No messages yet — click to chat';
+          const lastMsg = c.messages && c.messages.length ? c.messages[c.messages.length - 1] : null;
+          const last = lastMsg ? (lastMsg.text || (lastMsg.image ? '📷 Photo' : '')) : 'No messages yet — tap to chat';
           const prev = document.createElement('div');
           prev.className = 'saved-chat-preview';
           prev.textContent = last;
@@ -5064,20 +5152,6 @@
           });
 
           btn.appendChild(profBtn);
-          if (c.partnerClientId && c.partnerClientId !== state.myClientId) {
-            const isFriend = (friendsData.friends || []).some((f) => f.clientId === c.partnerClientId);
-            const isPending = (friendsData.outgoingRequests || []).some((r) => r.toClientId === c.partnerClientId);
-            const frBtn = document.createElement('button');
-            frBtn.type = 'button';
-            frBtn.className = 'btn btn-sm' + (!isFriend && !isPending ? ' btn-primary' : '');
-            frBtn.textContent = isFriend ? '✅ FRIEND' : (isPending ? '⏳ SENT' : '+ ADD FRIEND');
-            frBtn.disabled = isFriend || isPending;
-            frBtn.addEventListener('click', function (ev) {
-              ev.stopPropagation();
-              sendFriendRequest(c.partnerClientId, 'saved_chat');
-            });
-            btn.appendChild(frBtn);
-          }
           btn.addEventListener('click', function () { openSavedChat(c); });
           el.chatListItems.appendChild(btn);
         });
@@ -5097,8 +5171,10 @@
       function openPartnerProfileModal(entry) {
         const target = entry || {
           id: state.currentChatId,
+          partnerClientId: state.partnerClientId || '',
           partnerHandle: state.partnerHandle,
           partnerName: state.partnerName || state.partnerHandle,
+          partnerIntro: state.partnerIntro || '',
           partnerCountry: state.partnerCountry,
           partnerCountryCode: state.partnerCountryCode,
           partnerAvatarId: state.partnerAvatarId
@@ -5108,6 +5184,18 @@
         const av = AVATARS[target.partnerAvatarId] || AVATARS[0];
         const isBlocked = state.blockedHandles.includes(target.partnerHandle) || state.blockedHandles.includes(target.partnerName);
 
+        if (el.profileAddFriendBtn) {
+          const cid = target.partnerClientId || '';
+          if (cid && cid !== state.myClientId) {
+            const isFriend = (friendsData.friends || []).some((f) => f.clientId === cid);
+            const isPending = (friendsData.outgoingRequests || []).some((r) => r.toClientId === cid);
+            el.profileAddFriendBtn.classList.remove('hidden-btn');
+            el.profileAddFriendBtn.disabled = isFriend || isPending;
+            el.profileAddFriendBtn.textContent = isFriend ? '✅ SPIDEY FRIEND' : (isPending ? '⏳ REQUEST SENT' : '+ ADD FRIEND');
+          } else {
+            el.profileAddFriendBtn.classList.add('hidden-btn');
+          }
+        }
         el.profileModalAvatar.src = av.src;
         el.profileModalName.textContent = target.partnerName;
         el.profileModalName.style.color = av.color;
@@ -5248,6 +5336,20 @@
         });
       }
       if (el.friendsBtn) el.friendsBtn.addEventListener('click', showFriendsView);
+      if (el.savedBarAvatarBox) {
+        el.savedBarAvatarBox.addEventListener('click', function () {
+          openPartnerProfileModal();
+        });
+      }
+      if (el.profileAddFriendBtn) {
+        el.profileAddFriendBtn.addEventListener('click', async function () {
+          const entry = state.activeProfileEntry;
+          if (!entry || !entry.partnerClientId) return;
+          el.profileAddFriendBtn.disabled = true;
+          await sendFriendRequest(entry.partnerClientId, 'saved_chat');
+          el.profileAddFriendBtn.textContent = '⏳ REQUEST SENT';
+        });
+      }
       if (el.homeFriendsStat) el.homeFriendsStat.addEventListener('click', showFriendsView);
       if (el.refreshFriendsBtn) el.refreshFriendsBtn.addEventListener('click', function () { loadFriends(false); });
       if (el.backFromFriendsBtn) el.backFromFriendsBtn.addEventListener('click', showChatView);
@@ -6472,6 +6574,21 @@
         if (state.status === 'connected') endChat(false);
         connectWithPartner(cand.handle, cand.country, cand.code, cand.persona || STRANGER_POOL[0], cand.avatarId);
       });
+
+      // --- Global Click SFX ---
+      document.addEventListener('click', function (ev) {
+        const target = ev.target && ev.target.closest
+          ? ev.target.closest('button, .btn, .home-tile-btn, .avatar-choice, .alert-type-pill, .saved-chat-item, .toggle-switch, .alert-photo-thumb, .chat-msg-img, #savedBarAvatarBox, #myAvatarWrap, #homeFriendsStat, label[for], label')
+          : null;
+        if (!target || target.disabled) return;
+        if (target.classList && (target.classList.contains('btn-primary') || target.classList.contains('home-tile-btn'))) {
+          playTone(740, 0.045, 'square');
+        } else if (target.classList && target.classList.contains('btn-danger')) {
+          playTone(320, 0.055, 'sawtooth');
+        } else {
+          playTone(580, 0.035, 'triangle');
+        }
+      }, true);
 
       // --- Init ---
       try {
