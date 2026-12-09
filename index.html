@@ -825,7 +825,7 @@
 
     @media (max-width: 460px) {
       .avatar-grid {
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(2, 1fr);
       }
     }
 
@@ -859,11 +859,319 @@
       background: var(--surface);
     }
 
+    .feeds-panel {
+      flex: 1;
+      min-height: 180px;
+      background: rgba(12, 15, 22, 0.94);
+      border: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    body.theme-paper .feeds-panel {
+      background: var(--surface);
+    }
+
+    .feeds-panel.hidden,
     .chat-list-panel.hidden,
     .chat-box.hidden,
     .cards-grid.hidden,
     .composer-wrap.hidden {
       display: none;
+    }
+
+    .feed-composer {
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--border);
+      background: rgba(18, 30, 56, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    body.theme-paper .feed-composer {
+      background: rgba(0, 0, 0, 0.04);
+    }
+
+    .feed-composer-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .feed-composer-row .text-input {
+      flex: 1;
+      min-width: 180px;
+    }
+
+    .feed-loc-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .feed-loc-input,
+    .feed-loc-select {
+      width: 100%;
+      min-width: 0;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-family: inherit;
+      background: rgba(10, 15, 28, 0.85);
+      color: var(--text);
+      border: 1px solid var(--border);
+      outline: none;
+    }
+
+    body.theme-paper .feed-loc-input,
+    body.theme-paper .feed-loc-select {
+      background: #ffffff;
+    }
+
+    .feed-loc-input:focus,
+    .feed-loc-select:focus {
+      border-color: var(--accent);
+    }
+
+    .feed-filter-bar {
+      padding: 8px 12px;
+      border-bottom: 2px solid var(--border);
+      background: rgba(10, 15, 28, 0.72);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+      gap: 6px;
+      align-items: center;
+    }
+
+    body.theme-paper .feed-filter-bar {
+      background: rgba(0, 0, 0, 0.03);
+    }
+
+    .feed-card-loc-cols {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+      padding: 6px 8px;
+      background: rgba(10, 15, 28, 0.55);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      font-size: 10px;
+    }
+
+    body.theme-paper .feed-card-loc-cols {
+      background: rgba(0, 0, 0, 0.04);
+    }
+
+    .feed-loc-col-label {
+      color: var(--dim);
+      font-size: 9px;
+      display: block;
+    }
+
+    .feed-loc-col-val {
+      color: var(--accent);
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    .feed-preview-strip {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .feed-preview-thumb {
+      position: relative;
+      width: 68px;
+      height: 54px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      background: #0a0f1c;
+    }
+
+    .feed-preview-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .feed-preview-remove {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 18px;
+      height: 18px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(251, 113, 133, 0.92);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .feed-word-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: var(--dim);
+      font-family: var(--font-mono, monospace);
+    }
+
+    .feed-word-meta.over-limit {
+      color: #fb7185;
+      font-weight: 700;
+    }
+
+    .feeds-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .feed-card {
+      border: 2px solid var(--border);
+      background: rgba(18, 30, 56, 0.72);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    body.theme-paper .feed-card {
+      background: rgba(255, 255, 255, 0.9);
+    }
+
+    .feed-card-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .feed-card-author {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .feed-card-name {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .feed-card-meta {
+      font-size: 10px;
+      color: var(--dim);
+    }
+
+    .feed-card-text {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .feed-card-images {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+    }
+
+    .feed-card-images img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    .feed-actions-bar {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .btn-react-active {
+      border-color: var(--accent) !important;
+      background: rgba(56, 189, 248, 0.25) !important;
+      color: var(--accent) !important;
+    }
+
+    .btn-dislike-active {
+      border-color: #fb7185 !important;
+      background: rgba(251, 113, 133, 0.22) !important;
+      color: #fb7185 !important;
+    }
+
+    .feed-comments-box {
+      border-top: 1px solid rgba(56, 189, 248, 0.25);
+      padding-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .feed-comment-item {
+      font-size: 11px;
+      line-height: 1.35;
+      padding: 5px 8px;
+      background: rgba(10, 15, 28, 0.6);
+      border-left: 2px solid var(--border);
+      color: var(--text);
+    }
+
+    body.theme-paper .feed-comment-item {
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    .feed-comment-form {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .feed-comment-input {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      font-size: 11px;
+      font-family: inherit;
+      background: rgba(10, 15, 28, 0.85);
+      color: var(--text);
+      border: 1px solid var(--border);
+      outline: none;
+    }
+
+    body.theme-paper .feed-comment-input {
+      background: #ffffff;
+    }
+
+    .feed-comment-wc {
+      font-size: 10px;
+      font-family: var(--font-mono, monospace);
+      color: var(--dim);
+      white-space: nowrap;
+    }
+
+    .feed-comment-wc.over-limit {
+      color: #fb7185;
+      font-weight: 700;
     }
 
     .chat-list-items {
@@ -1403,6 +1711,7 @@
       animation: msgPopCenter 0.2s ease-out both;
     }
 
+    .feeds-panel:not(.hidden),
     .chat-list-panel:not(.hidden),
     .map-panel:not(.hidden),
     .chat-box:not(.hidden) {
@@ -2063,6 +2372,7 @@
               <button class="btn btn-sm" id="mapBtn" type="button">MAP</button>
               <button class="btn btn-sm" id="multiverseBtn" type="button">MULTI-VERSE</button>
               <button class="btn btn-sm" id="chatListBtn" type="button">CHATS (0)</button>
+              <button class="btn btn-sm" id="feedsBtn" type="button">REPORTED OFFENCES</button>
             </div>
             <div class="nav-controls-bar">
               <div class="radar-toggle-wrap" title="Always Online: 100m Mutual Spidey Proximity Radar">
@@ -2138,6 +2448,10 @@
         <button class="home-tile-btn" id="homeGoChatsBtn" type="button">
           <span class="home-tile-title">MESSAGE CENTER →</span>
           <span class="home-tile-desc">Saved profiles &amp; chat history.</span>
+        </button>
+        <button class="home-tile-btn" id="homeGoFeedsBtn" type="button">
+          <span class="home-tile-title">REPORTED OFFENCES →</span>
+          <span class="home-tile-desc">Report offences (2 pics, 20 words) &amp; react.</span>
         </button>
       </div>
 
@@ -2225,6 +2539,48 @@
         <span id="mapStatusText">GREEN = ONLINE • RED = OFFLINE • DRAG TO ROTATE</span>
         <div class="map-pills" id="mapQuickPills"></div>
       </div>
+    </section>
+
+    <!-- Public Feeds (Offence Reports: 2 Pics + 20 Words, Likes/Dislikes & 20-Word Comments) -->
+    <section class="feeds-panel hidden" id="feedsPanel" aria-label="Reported Offences">
+      <div class="chat-header">
+        <span>REPORTED OFFENCES</span>
+        <div class="topbar-controls">
+          <button class="btn btn-sm btn-primary" id="refreshFeedsBtn" type="button">REFRESH</button>
+          <button class="btn btn-sm" id="backFromFeedsBtn" type="button">BACK TO CHAT</button>
+        </div>
+      </div>
+      <form class="feed-composer" id="feedPostForm">
+        <div class="feed-composer-row">
+          <input class="text-input" id="feedPostInput" type="text" maxlength="240" placeholder="Report an offence publicly (max 20 words)..." autocomplete="off" />
+          <input type="file" id="feedImagesInput" accept="image/*" multiple class="hidden" />
+          <button class="btn btn-sm" id="feedPickImgBtn" type="button">PICS (0/2)</button>
+          <button class="btn btn-sm btn-primary" id="feedPostSubmitBtn" type="submit" disabled>REPORT</button>
+        </div>
+        <div class="feed-loc-grid">
+          <input class="feed-loc-input" id="feedLocCountry" type="text" maxlength="60" placeholder="Country *" required autocomplete="off" />
+          <input class="feed-loc-input" id="feedLocState" type="text" maxlength="60" placeholder="State *" required autocomplete="off" />
+          <input class="feed-loc-input" id="feedLocDistrict" type="text" maxlength="60" placeholder="District *" required autocomplete="off" />
+        </div>
+        <div class="feed-preview-strip hidden" id="feedImgPreviewStrip"></div>
+        <div class="feed-word-meta" id="feedWordMeta">
+          <span id="feedWordCount">0 / 20 WORDS</span>
+          <span id="feedStatusHint">COUNTRY, STATE &amp; DISTRICT REQUIRED</span>
+        </div>
+      </form>
+      <div class="feed-filter-bar" aria-label="Sort and filter by location">
+        <select class="feed-loc-select" id="feedFilterCountry" aria-label="Filter by Country">
+          <option value="">ALL COUNTRIES</option>
+        </select>
+        <select class="feed-loc-select" id="feedFilterState" aria-label="Filter by State">
+          <option value="">ALL STATES</option>
+        </select>
+        <select class="feed-loc-select" id="feedFilterDistrict" aria-label="Filter by District">
+          <option value="">ALL DISTRICTS</option>
+        </select>
+        <button class="btn btn-sm" id="feedFilterClearBtn" type="button">RESET</button>
+      </div>
+      <div class="feeds-list" id="feedsList"></div>
     </section>
     </div>
 
@@ -2529,6 +2885,28 @@
         homeGoMultiverseBtn: document.getElementById('homeGoMultiverseBtn'),
         homeGoMapBtn: document.getElementById('homeGoMapBtn'),
         homeGoChatsBtn: document.getElementById('homeGoChatsBtn'),
+        homeGoFeedsBtn: document.getElementById('homeGoFeedsBtn'),
+        feedsBtn: document.getElementById('feedsBtn'),
+        feedsPanel: document.getElementById('feedsPanel'),
+        refreshFeedsBtn: document.getElementById('refreshFeedsBtn'),
+        backFromFeedsBtn: document.getElementById('backFromFeedsBtn'),
+        feedPostForm: document.getElementById('feedPostForm'),
+        feedPostInput: document.getElementById('feedPostInput'),
+        feedLocCountry: document.getElementById('feedLocCountry'),
+        feedLocState: document.getElementById('feedLocState'),
+        feedLocDistrict: document.getElementById('feedLocDistrict'),
+        feedFilterCountry: document.getElementById('feedFilterCountry'),
+        feedFilterState: document.getElementById('feedFilterState'),
+        feedFilterDistrict: document.getElementById('feedFilterDistrict'),
+        feedFilterClearBtn: document.getElementById('feedFilterClearBtn'),
+        feedImagesInput: document.getElementById('feedImagesInput'),
+        feedPickImgBtn: document.getElementById('feedPickImgBtn'),
+        feedImgPreviewStrip: document.getElementById('feedImgPreviewStrip'),
+        feedPostSubmitBtn: document.getElementById('feedPostSubmitBtn'),
+        feedWordMeta: document.getElementById('feedWordMeta'),
+        feedWordCount: document.getElementById('feedWordCount'),
+        feedStatusHint: document.getElementById('feedStatusHint'),
+        feedsList: document.getElementById('feedsList'),
         mapBtn: document.getElementById('mapBtn'),
         mapPanel: document.getElementById('mapPanel'),
         mapStage: document.getElementById('mapStage'),
@@ -2931,6 +3309,8 @@
                 appendSystem((state.partnerName || 'SPIDEY') + ' IS OFFLINE RIGHT NOW — MESSAGE QUEUED FOR DELIVERY.');
               }
 
+            } else if (msg.type === 'feed_updated') {
+              if (!el.feedsPanel.classList.contains('hidden')) loadFeeds(true);
             } else if (msg.type === 'admin_notice' && msg.message) {
               appendSystem('ADMIN NOTICE: ' + msg.message);
               triggerAlert('match', 'Admin: ' + msg.message);
@@ -3427,6 +3807,7 @@
         el.chatBox.classList.add('hidden');
         el.composerWrap.classList.add('hidden');
         el.chatListPanel.classList.add('hidden');
+        el.feedsPanel.classList.add('hidden');
         el.mapPanel.classList.add('hidden');
         el.homePanel.classList.remove('hidden');
         setActiveNavTab(el.homeBtn);
@@ -3452,6 +3833,7 @@
         el.chatBox.classList.remove('hidden');
         el.composerWrap.classList.remove('hidden');
         el.homePanel.classList.add('hidden');
+        el.feedsPanel.classList.add('hidden');
         el.chatListPanel.classList.add('hidden');
         el.mapPanel.classList.add('hidden');
         applyChatModeButtons();
@@ -3465,6 +3847,7 @@
         el.chatBox.classList.remove('hidden');
         el.composerWrap.classList.remove('hidden');
         el.homePanel.classList.add('hidden');
+        el.feedsPanel.classList.add('hidden');
         el.chatListPanel.classList.add('hidden');
         el.mapPanel.classList.add('hidden');
         applyChatModeButtons();
@@ -3477,6 +3860,7 @@
         el.chatBox.classList.add('hidden');
         el.composerWrap.classList.add('hidden');
         el.homePanel.classList.add('hidden');
+        el.feedsPanel.classList.add('hidden');
         el.mapPanel.classList.add('hidden');
         el.chatListPanel.classList.remove('hidden');
         setActiveNavTab(el.chatListBtn);
@@ -3489,10 +3873,333 @@
         el.chatBox.classList.add('hidden');
         el.composerWrap.classList.add('hidden');
         el.homePanel.classList.add('hidden');
+        el.feedsPanel.classList.add('hidden');
         el.chatListPanel.classList.add('hidden');
         el.mapPanel.classList.remove('hidden');
         setActiveNavTab(el.mapBtn);
         initAndRenderGlobe();
+      }
+
+      let pendingFeedImages = [];
+      let allFeedPosts = [];
+
+      function showFeedsView() {
+        state.showingChatList = false;
+        el.cardsGrid.classList.add('hidden');
+        el.chatBox.classList.add('hidden');
+        el.composerWrap.classList.add('hidden');
+        el.homePanel.classList.add('hidden');
+        el.chatListPanel.classList.add('hidden');
+        el.mapPanel.classList.add('hidden');
+        el.feedsPanel.classList.remove('hidden');
+        setActiveNavTab(el.feedsBtn);
+        if (!el.feedLocCountry.value.trim() && state.myCountry && state.myCountry !== 'UNKNOWN' && state.myCountry !== '---') {
+          el.feedLocCountry.value = state.myCountry;
+        }
+        updateFeedWordCounter();
+        loadFeeds();
+      }
+
+      function countWords(str) {
+        const trimmed = String(str || '').trim();
+        if (!trimmed) return 0;
+        return trimmed.split(/\s+/).length;
+      }
+
+      function updateFeedWordCounter() {
+        const words = countWords(el.feedPostInput.value);
+        const c = el.feedLocCountry.value.trim();
+        const s = el.feedLocState.value.trim();
+        const d = el.feedLocDistrict.value.trim();
+        const locOk = Boolean(c && s && d);
+        el.feedWordCount.textContent = words + ' / 20 WORDS';
+        const over = words > 20;
+        el.feedWordMeta.classList.toggle('over-limit', over);
+        el.feedPostSubmitBtn.disabled = words === 0 || over || !locOk;
+        if (!locOk) {
+          el.feedStatusHint.textContent = 'COUNTRY, STATE & DISTRICT REQUIRED';
+        } else {
+          el.feedStatusHint.textContent = 'MAX 2 PICTURES · 20 WORDS · PUBLIC';
+        }
+      }
+
+      function populateLocationFilters() {
+        const prevC = el.feedFilterCountry.value;
+        const prevS = el.feedFilterState.value;
+        const prevD = el.feedFilterDistrict.value;
+
+        const countries = [...new Set(allFeedPosts.map((p) => (p.location && p.location.country) || '').filter(Boolean))].sort();
+        el.feedFilterCountry.innerHTML = '<option value="">ALL COUNTRIES</option>' +
+          countries.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        el.feedFilterCountry.value = countries.includes(prevC) ? prevC : '';
+
+        const selC = el.feedFilterCountry.value;
+        const states = [...new Set(allFeedPosts
+          .filter((p) => !selC || (p.location && p.location.country) === selC)
+          .map((p) => (p.location && p.location.state) || '').filter(Boolean))].sort();
+        el.feedFilterState.innerHTML = '<option value="">ALL STATES</option>' +
+          states.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+        el.feedFilterState.value = states.includes(prevS) ? prevS : '';
+
+        const selS = el.feedFilterState.value;
+        const districts = [...new Set(allFeedPosts
+          .filter((p) => (!selC || (p.location && p.location.country) === selC) && (!selS || (p.location && p.location.state) === selS))
+          .map((p) => (p.location && p.location.district) || '').filter(Boolean))].sort();
+        el.feedFilterDistrict.innerHTML = '<option value="">ALL DISTRICTS</option>' +
+          districts.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+        el.feedFilterDistrict.value = districts.includes(prevD) ? prevD : '';
+      }
+
+      function applyLocationFiltersAndRender() {
+        const selC = el.feedFilterCountry.value;
+        const selS = el.feedFilterState.value;
+        const selD = el.feedFilterDistrict.value;
+        const filtered = allFeedPosts.filter((p) => {
+          const loc = p.location || {};
+          if (selC && loc.country !== selC) return false;
+          if (selS && loc.state !== selS) return false;
+          if (selD && loc.district !== selD) return false;
+          return true;
+        });
+        renderFeeds(filtered);
+      }
+
+      function renderPendingFeedImages() {
+        el.feedPickImgBtn.textContent = 'PICS (' + pendingFeedImages.length + '/2)';
+        if (!pendingFeedImages.length) {
+          el.feedImgPreviewStrip.classList.add('hidden');
+          el.feedImgPreviewStrip.innerHTML = '';
+          return;
+        }
+        el.feedImgPreviewStrip.classList.remove('hidden');
+        el.feedImgPreviewStrip.innerHTML = '';
+        pendingFeedImages.forEach((dataUrl, idx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'feed-preview-thumb';
+          const img = document.createElement('img');
+          img.src = dataUrl;
+          img.alt = 'Attached report picture';
+          const rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'feed-preview-remove';
+          rm.textContent = '×';
+          rm.title = 'Remove picture';
+          rm.addEventListener('click', function () {
+            pendingFeedImages.splice(idx, 1);
+            renderPendingFeedImages();
+          });
+          wrap.appendChild(img);
+          wrap.appendChild(rm);
+          el.feedImgPreviewStrip.appendChild(wrap);
+        });
+      }
+
+      function compressFeedImage(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = reject;
+          reader.onload = function (ev) {
+            const img = new Image();
+            img.onerror = reject;
+            img.onload = function () {
+              const maxSide = 900;
+              let w = img.width;
+              let h = img.height;
+              if (w > maxSide || h > maxSide) {
+                if (w >= h) { h = Math.round((h * maxSide) / w); w = maxSide; }
+                else { w = Math.round((w * maxSide) / h); h = maxSide; }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', 0.78));
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      async function loadFeeds(silent) {
+        if (!silent) {
+          el.feedsList.innerHTML = '<div class="muted" style="padding:12px;">LOADING REPORTED OFFENCES...</div>';
+        }
+        try {
+          const res = await fetch('/api/feeds?clientId=' + encodeURIComponent(state.myClientId || ''));
+          const data = await res.json();
+          allFeedPosts = data.posts || [];
+          populateLocationFilters();
+          applyLocationFiltersAndRender();
+        } catch (_) {
+          el.feedsList.innerHTML = '<div class="muted" style="padding:12px;">UNABLE TO LOAD REPORTED OFFENCES. CHECK CONNECTION.</div>';
+        }
+      }
+
+      function renderFeeds(posts) {
+        if (!posts.length) {
+          el.feedsList.innerHTML = '<div class="muted" style="padding:16px;text-align:center;">NO OFFENCE REPORTS YET. REPORT AN OFFENCE ABOVE (MAX 2 PICS, 20 WORDS).</div>';
+          return;
+        }
+        el.feedsList.innerHTML = '';
+        posts.forEach((p) => {
+          const card = document.createElement('div');
+          card.className = 'feed-card';
+          const av = AVATARS[p.avatarId] || AVATARS[0];
+          const flag = p.country && p.country.code ? countryCodeToFlag(p.country.code) : '';
+          const cName = p.country && p.country.name ? p.country.name : 'UNKNOWN';
+          const timeStr = p.createdAt ? new Date(p.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+          const likeActive = p.userReaction === 'like' ? ' btn-react-active' : '';
+          const dislikeActive = p.userReaction === 'dislike' ? ' btn-dislike-active' : '';
+
+          const head = document.createElement('div');
+          head.className = 'feed-card-head';
+          head.innerHTML = `
+            <div class="avatar-box" style="width:34px;height:34px;cursor:default;">
+              <img alt="Avatar" src="${av.src}" />
+            </div>
+            <div class="feed-card-author">
+              <div class="feed-card-name">${escapeHtml(p.authorName || p.handle)}</div>
+              <div class="feed-card-meta">${escapeHtml(flag ? flag + ' ' + cName : cName)} · ${escapeHtml(timeStr)}</div>
+            </div>
+          `;
+
+          const body = document.createElement('div');
+          body.className = 'feed-card-text';
+          body.textContent = p.text || '';
+
+          const locCols = document.createElement('div');
+          locCols.className = 'feed-card-loc-cols';
+          const loc = p.location || {};
+          locCols.innerHTML = `
+            <div><span class="feed-loc-col-label">COUNTRY</span><span class="feed-loc-col-val">${escapeHtml(loc.country || '-')}</span></div>
+            <div><span class="feed-loc-col-label">STATE</span><span class="feed-loc-col-val">${escapeHtml(loc.state || '-')}</span></div>
+            <div><span class="feed-loc-col-label">DISTRICT</span><span class="feed-loc-col-val">${escapeHtml(loc.district || '-')}</span></div>
+          `;
+
+          card.appendChild(head);
+          card.appendChild(locCols);
+          card.appendChild(body);
+
+          if (Array.isArray(p.images) && p.images.length) {
+            const imgGrid = document.createElement('div');
+            imgGrid.className = 'feed-card-images';
+            p.images.slice(0, 2).forEach((srcUrl) => {
+              if (!/^data:image\//i.test(srcUrl)) return;
+              const imgEl = document.createElement('img');
+              imgEl.src = srcUrl;
+              imgEl.alt = 'Reported offence picture';
+              imgGrid.appendChild(imgEl);
+            });
+            card.appendChild(imgGrid);
+          }
+
+          const actions = document.createElement('div');
+          actions.className = 'feed-actions-bar';
+
+          const likeBtn = document.createElement('button');
+          likeBtn.type = 'button';
+          likeBtn.className = 'btn btn-sm' + likeActive;
+          likeBtn.textContent = '👍 LIKE (' + (p.likeCount || 0) + ')';
+          likeBtn.addEventListener('click', function () { reactToFeedPost(p.id, 'like'); });
+
+          const dislikeBtn = document.createElement('button');
+          dislikeBtn.type = 'button';
+          dislikeBtn.className = 'btn btn-sm' + dislikeActive;
+          dislikeBtn.textContent = '👎 DISLIKE (' + (p.dislikeCount || 0) + ')';
+          dislikeBtn.addEventListener('click', function () { reactToFeedPost(p.id, 'dislike'); });
+
+          const cmtCount = document.createElement('span');
+          cmtCount.className = 'muted';
+          cmtCount.style.fontSize = '10px';
+          cmtCount.textContent = '💬 ' + (p.comments ? p.comments.length : 0) + ' COMMENTS';
+
+          actions.appendChild(likeBtn);
+          actions.appendChild(dislikeBtn);
+          actions.appendChild(cmtCount);
+
+          const commentsBox = document.createElement('div');
+          commentsBox.className = 'feed-comments-box';
+          (p.comments || []).forEach((c) => {
+            const item = document.createElement('div');
+            item.className = 'feed-comment-item';
+            const cFlag = c.country && c.country.code ? countryCodeToFlag(c.country.code) + ' ' : '';
+            item.innerHTML = `<strong>${escapeHtml(c.authorName || c.handle)}</strong> <span style="opacity:0.65;">(${escapeHtml(cFlag + (c.country && c.country.name ? c.country.name : 'UNKNOWN'))})</span>: ${escapeHtml(c.text)}`;
+            commentsBox.appendChild(item);
+          });
+
+          const cmtForm = document.createElement('form');
+          cmtForm.className = 'feed-comment-form';
+          const cmtInput = document.createElement('input');
+          cmtInput.type = 'text';
+          cmtInput.maxLength = 220;
+          cmtInput.className = 'feed-comment-input';
+          cmtInput.placeholder = 'Comment (max 20 words)...';
+          const cmtWc = document.createElement('span');
+          cmtWc.className = 'feed-comment-wc';
+          cmtWc.textContent = '0/20';
+          const cmtBtn = document.createElement('button');
+          cmtBtn.type = 'submit';
+          cmtBtn.className = 'btn btn-sm btn-primary';
+          cmtBtn.textContent = 'COMMENT';
+          cmtBtn.disabled = true;
+
+          cmtInput.addEventListener('input', function () {
+            const w = countWords(cmtInput.value);
+            cmtWc.textContent = w + '/20';
+            cmtWc.classList.toggle('over-limit', w > 20);
+            cmtBtn.disabled = w === 0 || w > 20;
+          });
+
+          cmtForm.appendChild(cmtInput);
+          cmtForm.appendChild(cmtWc);
+          cmtForm.appendChild(cmtBtn);
+          cmtForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const val = cmtInput.value.trim();
+            const w = countWords(val);
+            if (w === 0 || w > 20) return;
+            cmtInput.value = '';
+            cmtWc.textContent = '0/20';
+            cmtBtn.disabled = true;
+            submitFeedComment(p.id, val);
+          });
+          commentsBox.appendChild(cmtForm);
+
+          card.appendChild(actions);
+          card.appendChild(commentsBox);
+          el.feedsList.appendChild(card);
+        });
+      }
+
+      async function reactToFeedPost(postId, reaction) {
+        try {
+          const res = await fetch('/api/feeds/' + encodeURIComponent(postId) + '/react', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clientId: state.myClientId, reaction })
+          });
+          if (res.ok) loadFeeds(true);
+        } catch (_) {}
+      }
+
+      async function submitFeedComment(postId, text) {
+        try {
+          const res = await fetch('/api/feeds/' + encodeURIComponent(postId) + '/comments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              clientId: state.myClientId,
+              handle: state.myHandle,
+              authorName: state.myName || state.myHandle,
+              avatarId: state.myAvatarId,
+              country: { code: state.myCountryCode, name: state.myCountry },
+              text
+            })
+          });
+          if (res.ok) loadFeeds(true);
+        } catch (_) {}
       }
 
       function saveCurrentChatToList(silent) {
@@ -3728,6 +4435,131 @@
       el.homeGoMultiverseBtn.addEventListener('click', showChatView);
       el.homeGoMapBtn.addEventListener('click', showMapView);
       el.homeGoChatsBtn.addEventListener('click', showChatListView);
+      el.homeGoFeedsBtn.addEventListener('click', showFeedsView);
+      el.feedsBtn.addEventListener('click', showFeedsView);
+      el.backFromFeedsBtn.addEventListener('click', showChatView);
+      el.refreshFeedsBtn.addEventListener('click', function () { loadFeeds(false); });
+      el.feedPickImgBtn.addEventListener('click', function () {
+        if (pendingFeedImages.length >= 2) {
+          el.feedStatusHint.textContent = 'MAX 2 PICTURES PER REPORT';
+          return;
+        }
+        el.feedImagesInput.click();
+      });
+      el.feedImagesInput.addEventListener('change', async function () {
+        const files = Array.from(el.feedImagesInput.files || []);
+        el.feedImagesInput.value = '';
+        for (const file of files) {
+          if (pendingFeedImages.length >= 2) break;
+          if (!file.type || !file.type.startsWith('image/')) continue;
+          try {
+            const compressed = await compressFeedImage(file);
+            pendingFeedImages.push(compressed);
+          } catch (_) {}
+        }
+        renderPendingFeedImages();
+      });
+      el.feedPostInput.addEventListener('input', updateFeedWordCounter);
+      el.feedLocCountry.addEventListener('input', updateFeedWordCounter);
+      el.feedLocState.addEventListener('input', updateFeedWordCounter);
+      el.feedLocDistrict.addEventListener('input', updateFeedWordCounter);
+      el.feedFilterCountry.addEventListener('change', function () {
+        populateLocationFilters();
+        applyLocationFiltersAndRender();
+      });
+      el.feedFilterState.addEventListener('change', function () {
+        populateLocationFilters();
+        applyLocationFiltersAndRender();
+      });
+      el.feedFilterDistrict.addEventListener('change', applyLocationFiltersAndRender);
+      el.feedFilterClearBtn.addEventListener('click', function () {
+        el.feedFilterCountry.value = '';
+        el.feedFilterState.value = '';
+        el.feedFilterDistrict.value = '';
+        populateLocationFilters();
+        applyLocationFiltersAndRender();
+      });
+      el.feedPostForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const text = el.feedPostInput.value.trim();
+        const words = countWords(text);
+        const locCountry = el.feedLocCountry.value.trim();
+        const locState = el.feedLocState.value.trim();
+        const locDistrict = el.feedLocDistrict.value.trim();
+        if (words === 0 || words > 20 || !locCountry || !locState || !locDistrict) {
+          el.feedStatusHint.textContent = 'COUNTRY, STATE & DISTRICT REQUIRED';
+          updateFeedWordCounter();
+          return;
+        }
+        el.feedPostSubmitBtn.disabled = true;
+        try {
+          const res = await fetch('/api/feeds', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              clientId: state.myClientId,
+              handle: state.myHandle,
+              authorName: state.myName || state.myHandle,
+              avatarId: state.myAvatarId,
+              country: { code: state.myCountryCode, name: state.myCountry },
+              location: { country: locCountry, state: locState, district: locDistrict },
+              text,
+              images: pendingFeedImages.slice(0, 2)
+            })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            el.feedPostInput.value = '';
+            pendingFeedImages = [];
+            renderPendingFeedImages();
+            updateFeedWordCounter();
+            loadFeeds(true);
+          } else {
+            el.feedStatusHint.textContent = data.error || 'FAILED TO POST';
+          }
+        } catch (_) {
+          el.feedStatusHint.textContent = 'NETWORK ERROR';
+          updateFeedWordCounter();
+        }
+      });
+      el.homeGoMapBtn.addEventListener('click', showMapView);
+      el.homeGoChatsBtn.addEventListener('click', showChatListView);
+      el.homeGoFeedsBtn.addEventListener('click', showFeedsView);
+      el.feedsBtn.addEventListener('click', showFeedsView);
+      el.backFromFeedsBtn.addEventListener('click', showChatView);
+      el.refreshFeedsBtn.addEventListener('click', function () { loadFeeds(false); });
+      el.feedPostInput.addEventListener('input', updateFeedWordCounter);
+      el.feedPostForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const text = el.feedPostInput.value.trim();
+        const words = countWords(text);
+        if (words === 0 || words > 20) return;
+        el.feedPostSubmitBtn.disabled = true;
+        try {
+          const res = await fetch('/api/feeds', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              clientId: state.myClientId,
+              handle: state.myHandle,
+              authorName: state.myName || state.myHandle,
+              avatarId: state.myAvatarId,
+              country: { code: state.myCountryCode, name: state.myCountry },
+              text
+            })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            el.feedPostInput.value = '';
+            updateFeedWordCounter();
+            loadFeeds(true);
+          } else {
+            el.feedStatusHint.textContent = data.error || 'FAILED TO POST';
+          }
+        } catch (_) {
+          el.feedStatusHint.textContent = 'NETWORK ERROR';
+        }
+      });
 
       el.multiverseBtn.addEventListener('click', function () {
         showChatView();
