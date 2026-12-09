@@ -72,6 +72,7 @@ function claimSpideyName({ name, clientId, handle, avatarId, country }) {
 
 const crimeAlerts = [];
 let alertSeq = 1;
+let commentSeq = 1;
 
 function serializeAlert(a, viewerLat, viewerLng) {
   let dist = null;
@@ -92,6 +93,8 @@ function serializeAlert(a, viewerLat, viewerLng) {
     resolved: Boolean(a.resolved),
     editedAt: a.editedAt || null,
     createdAt: a.createdAt,
+    onMyWay: Array.isArray(a.onMyWay) ? a.onMyWay : [],
+    comments: Array.isArray(a.comments) ? a.comments : [],
     distanceMeters: dist
   };
 }
@@ -344,6 +347,8 @@ app.post('/api/alerts', (req, res) => {
     lng,
     text,
     resolved: false,
+    onMyWay: [],
+    comments: [],
     createdAt: new Date().toISOString()
   };
 
@@ -397,6 +402,61 @@ app.post('/api/alerts/:id/resolve', (req, res) => {
   alert.resolved = true;
   broadcastAlertsUpdate();
   res.json({ ok: true, alert: serializeAlert(alert) });
+});
+
+app.post('/api/alerts/:id/on-my-way', (req, res) => {
+  const cleanIp = getCleanIp(req);
+  const clientId = String(req.body.clientId || '').trim().slice(0, 80);
+  if ((cleanIp && bannedIps.has(cleanIp)) || (clientId && bannedClients.has(clientId))) {
+    return res.status(403).json({ error: 'You are banned from reacting to alerts.' });
+  }
+  if (!clientId) return res.status(400).json({ error: 'Missing clientId.' });
+  const alert = crimeAlerts.find((a) => a.id === req.params.id);
+  if (!alert) return res.status(404).json({ error: 'Alert not found' });
+  if (!Array.isArray(alert.onMyWay)) alert.onMyWay = [];
+  const idx = alert.onMyWay.findIndex((r) => r.clientId === clientId);
+  let active = false;
+  if (idx >= 0) {
+    alert.onMyWay.splice(idx, 1);
+    active = false;
+  } else {
+    alert.onMyWay.push({
+      clientId,
+      authorName: String(req.body.authorName || req.body.handle || 'SPIDEY').trim().slice(0, 60),
+      handle: String(req.body.handle || 'SPIDEY #ANON').trim().slice(0, 40),
+      avatarId: typeof req.body.avatarId === 'number' ? req.body.avatarId : 0,
+      reactedAt: new Date().toISOString()
+    });
+    active = true;
+  }
+  broadcastAlertsUpdate();
+  res.json({ ok: true, active, alert: serializeAlert(alert) });
+});
+
+app.post('/api/alerts/:id/comments', (req, res) => {
+  const cleanIp = getCleanIp(req);
+  const clientId = String(req.body.clientId || '').trim().slice(0, 80);
+  if ((cleanIp && bannedIps.has(cleanIp)) || (clientId && bannedClients.has(clientId))) {
+    return res.status(403).json({ error: 'You are banned from commenting on alerts.' });
+  }
+  const text = String(req.body.text || '').trim().replace(/\s+/g, ' ').slice(0, 200);
+  if (!text) return res.status(400).json({ error: 'Comment cannot be empty.' });
+  const alert = crimeAlerts.find((a) => a.id === req.params.id);
+  if (!alert) return res.status(404).json({ error: 'Alert not found' });
+  if (!Array.isArray(alert.comments)) alert.comments = [];
+  const comment = {
+    id: 'cmt_' + (commentSeq++),
+    clientId,
+    authorName: String(req.body.authorName || req.body.handle || 'SPIDEY').trim().slice(0, 60),
+    handle: String(req.body.handle || 'SPIDEY #ANON').trim().slice(0, 40),
+    avatarId: typeof req.body.avatarId === 'number' ? req.body.avatarId : 0,
+    text,
+    createdAt: new Date().toISOString()
+  };
+  alert.comments.push(comment);
+  if (alert.comments.length > 50) alert.comments.shift();
+  broadcastAlertsUpdate();
+  res.status(201).json({ ok: true, comment, alert: serializeAlert(alert) });
 });
 
 app.post('/api/admin/alerts/delete', requireAdmin, (req, res) => {

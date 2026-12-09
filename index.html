@@ -1011,6 +1011,61 @@
       color: var(--text-dim);
     }
 
+    .alert-onway-btn {
+      border-color: var(--accent) !important;
+      color: var(--accent) !important;
+    }
+
+    .alert-onway-btn.active {
+      background: rgba(74, 240, 184, 0.2) !important;
+      border-color: var(--green) !important;
+      color: var(--green) !important;
+    }
+
+    .alert-onway-list {
+      font-size: 11px;
+      color: var(--green);
+      background: rgba(74, 240, 184, 0.08);
+      border-left: 3px solid var(--green);
+      padding: 4px 8px;
+      line-height: 1.4;
+    }
+
+    .alert-comments {
+      margin-top: 4px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .alert-comment-item {
+      font-size: 11px;
+      line-height: 1.4;
+      color: var(--text);
+      background: rgba(9, 17, 34, 0.55);
+      padding: 5px 8px;
+      border-left: 2px solid var(--accent);
+      word-break: break-word;
+    }
+
+    body.theme-paper .alert-comment-item {
+      background: rgba(0, 0, 0, 0.04);
+    }
+
+    .alert-comment-meta {
+      font-size: 10px;
+      color: var(--amber);
+      margin-right: 6px;
+    }
+
+    .alert-comment-form {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
     .chat-list-items {
       flex: 1;
       overflow-y: auto;
@@ -4020,12 +4075,151 @@
             }
           }
 
+          const onMyWayList = Array.isArray(a.onMyWay) ? a.onMyWay : [];
+          const iAmOnWay = Boolean(state.myClientId && onMyWayList.some((r) => r.clientId === state.myClientId));
+
+          if (!a.resolved) {
+            const onWayBtn = document.createElement('button');
+            onWayBtn.type = 'button';
+            onWayBtn.className = 'btn btn-sm alert-onway-btn' + (iAmOnWay ? ' active' : '');
+            onWayBtn.textContent = (iAmOnWay ? '✅ ON MY WAY' : '🕷️ ON MY WAY') + (onMyWayList.length ? ' (' + onMyWayList.length + ')' : '');
+            onWayBtn.addEventListener('click', async function () {
+              if (!isHttp) {
+                const local = getLocalAlerts().map((item) => {
+                  if (item.id !== a.id) return item;
+                  const arr = Array.isArray(item.onMyWay) ? item.onMyWay.slice() : [];
+                  const idx = arr.findIndex((r) => r.clientId === state.myClientId);
+                  if (idx >= 0) arr.splice(idx, 1);
+                  else arr.push({
+                    clientId: state.myClientId,
+                    authorName: state.myName || state.myHandle || 'SPIDEY',
+                    handle: state.myHandle || 'SPIDEY #ANON',
+                    avatarId: state.myAvatarId,
+                    reactedAt: new Date().toISOString()
+                  });
+                  return Object.assign({}, item, { onMyWay: arr });
+                });
+                saveLocalAlerts(local);
+                loadAlerts(true);
+                return;
+              }
+              onWayBtn.disabled = true;
+              try {
+                await fetch('/api/alerts/' + encodeURIComponent(a.id) + '/on-my-way', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    clientId: state.myClientId,
+                    authorName: state.myName || state.myHandle || 'SPIDEY',
+                    handle: state.myHandle || 'SPIDEY #ANON',
+                    avatarId: state.myAvatarId
+                  })
+                });
+                loadAlerts(true);
+              } finally {
+                onWayBtn.disabled = false;
+              }
+            });
+            btns.appendChild(onWayBtn);
+          }
+
           foot.appendChild(leftSpan);
           foot.appendChild(btns);
           card.appendChild(head);
           card.appendChild(textEl);
           card.appendChild(foot);
           if (editForm) card.appendChild(editForm);
+
+          if (onMyWayList.length > 0) {
+            const onWayBar = document.createElement('div');
+            onWayBar.className = 'alert-onway-list';
+            const names = onMyWayList.map((r) => r.authorName || r.handle || 'SPIDEY').join(', ');
+            onWayBar.textContent = '🕷️ ON THE WAY (' + onMyWayList.length + '): ' + names;
+            card.appendChild(onWayBar);
+          }
+
+          const commentsWrap = document.createElement('div');
+          commentsWrap.className = 'alert-comments';
+          const commentsList = Array.isArray(a.comments) ? a.comments : [];
+          commentsList.forEach((c) => {
+            const item = document.createElement('div');
+            item.className = 'alert-comment-item';
+            const meta = document.createElement('span');
+            meta.className = 'alert-comment-meta';
+            const cTime = c.createdAt ? new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+            meta.textContent = (c.authorName || c.handle || 'SPIDEY') + (cTime ? ' · ' + cTime : '') + ':';
+            const bodySpan = document.createElement('span');
+            bodySpan.textContent = c.text || '';
+            item.appendChild(meta);
+            item.appendChild(bodySpan);
+            commentsWrap.appendChild(item);
+          });
+
+          const commentForm = document.createElement('form');
+          commentForm.className = 'alert-comment-form';
+          const commentInput = document.createElement('input');
+          commentInput.type = 'text';
+          commentInput.className = 'text-input';
+          commentInput.maxLength = 200;
+          commentInput.placeholder = 'Comment on this alert...';
+          commentInput.style.flex = '1';
+          commentInput.style.fontSize = '11px';
+          commentInput.style.padding = '5px 8px';
+          const commentBtn = document.createElement('button');
+          commentBtn.type = 'submit';
+          commentBtn.className = 'btn btn-sm';
+          commentBtn.textContent = 'COMMENT';
+          commentForm.appendChild(commentInput);
+          commentForm.appendChild(commentBtn);
+
+          commentForm.addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            const cText = commentInput.value.trim();
+            if (!cText) return;
+            if (!isHttp) {
+              const local = getLocalAlerts().map((item) => {
+                if (item.id !== a.id) return item;
+                const arr = Array.isArray(item.comments) ? item.comments.slice() : [];
+                arr.push({
+                  id: 'cmt_local_' + Date.now(),
+                  clientId: state.myClientId,
+                  authorName: state.myName || state.myHandle || 'SPIDEY',
+                  handle: state.myHandle || 'SPIDEY #ANON',
+                  avatarId: state.myAvatarId,
+                  text: cText,
+                  createdAt: new Date().toISOString()
+                });
+                return Object.assign({}, item, { comments: arr });
+              });
+              saveLocalAlerts(local);
+              commentInput.value = '';
+              loadAlerts(true);
+              return;
+            }
+            commentBtn.disabled = true;
+            try {
+              const r = await fetch('/api/alerts/' + encodeURIComponent(a.id) + '/comments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  clientId: state.myClientId,
+                  authorName: state.myName || state.myHandle || 'SPIDEY',
+                  handle: state.myHandle || 'SPIDEY #ANON',
+                  avatarId: state.myAvatarId,
+                  text: cText
+                })
+              });
+              if (r.ok) {
+                commentInput.value = '';
+                loadAlerts(true);
+              }
+            } finally {
+              commentBtn.disabled = false;
+            }
+          });
+
+          commentsWrap.appendChild(commentForm);
+          card.appendChild(commentsWrap);
           el.alertsList.appendChild(card);
         });
       }
