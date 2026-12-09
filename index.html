@@ -879,6 +879,7 @@
     }
 
     .alert-composer {
+      flex-shrink: 0;
       padding: 10px 12px;
       background: rgba(11, 18, 32, 0.72);
       border-bottom: 2px solid var(--border);
@@ -933,6 +934,7 @@
 
     .alerts-list {
       flex: 1;
+      min-height: 160px;
       overflow-y: auto;
       padding: 10px 12px;
       display: flex;
@@ -3133,12 +3135,13 @@
               }
 
             } else if (msg.type === 'crime_alert_nearby' && msg.alert) {
-              const a = msg.alert;
-              const distLabel = msg.distanceMeters < 1000 ? (msg.distanceMeters + 'm') : ((msg.distanceMeters / 1000).toFixed(1) + 'km');
+              const a = Object.assign({}, msg.alert, { distanceMeters: typeof msg.distanceMeters === 'number' ? msg.distanceMeters : msg.alert.distanceMeters });
+              const distLabel = a.distanceMeters < 1000 ? (a.distanceMeters + 'm') : ((a.distanceMeters / 1000).toFixed(1) + 'km');
               const prefix = a.alertType === 'help' ? '🆘 HELP NEEDED' : '🚨 CRIME REPORTED';
+              currentAlerts = [a].concat(currentAlerts.filter((x) => x.id !== a.id));
+              renderAlerts(currentAlerts, true);
               playTone(880, 0.12, 'square');
               triggerAlert('crime', prefix + ' (' + distLabel + ' AWAY): ' + a.text, null);
-              if (!el.alertsPanel.classList.contains('hidden')) loadAlerts(true);
             } else if (msg.type === 'alerts_updated') {
               if (!el.alertsPanel.classList.contains('hidden') || state.myGps) loadAlerts(true);
             } else if (msg.type === 'admin_notice' && msg.message) {
@@ -3711,6 +3714,7 @@
       }
 
       let selectedAlertType = 'crime';
+      let currentAlerts = [];
 
       function sendLiveCoords(lat, lng) {
         if (liveWs && liveWs.readyState === 1 && typeof lat === 'number' && !isNaN(lat) && typeof lng === 'number' && !isNaN(lng)) {
@@ -3789,7 +3793,10 @@
         setActiveNavTab(el.alertsBtn);
         updateAlertLocLabel();
         updateAlertWordCounter();
-        acquireAlertGps().then(function () { loadAlerts(); });
+        if (currentAlerts.length > 0) {
+          renderAlerts(currentAlerts, Boolean(state.myGps));
+        }
+        acquireAlertGps().then(function () { loadAlerts(currentAlerts.length > 0); });
       }
 
       function focusAlertOnMap(lat, lng, title) {
@@ -3852,19 +3859,24 @@
             return;
           }
           const data = await res.json();
-          renderAlerts(data.alerts || [], data.hasCoords);
+          const serverAlerts = data.alerts || [];
+          if (serverAlerts.length > 0 || data.hasCoords) {
+            currentAlerts = serverAlerts;
+          }
+          renderAlerts(currentAlerts, data.hasCoords || currentAlerts.length > 0, data.totalActive || 0);
         } catch (err) {
           const reason = err && err.message ? ' (' + escapeHtml(err.message) + ')' : '';
           el.alertsList.innerHTML = '<div class="muted" style="padding:12px;">UNABLE TO LOAD ALERTS' + reason + '. CHECK CONNECTION OR WAIT FOR RENDER TO WAKE UP.</div>';
         }
       }
 
-      function renderAlerts(alerts, hasCoords) {
+      function renderAlerts(alerts, hasCoords, totalActive) {
         const list = Array.isArray(alerts) ? alerts : [];
         const activeCount = list.filter((a) => !a.resolved).length;
         el.alertsBtn.textContent = activeCount > 0 ? ('CRIME / HELP (' + activeCount + ')') : 'CRIME / HELP';
         if (!hasCoords && !list.length) {
-          el.alertsList.innerHTML = '<div class="muted" style="padding:16px;text-align:center;">ALLOW LOCATION ACCESS TO SEE CRIME &amp; HELP ALERTS WITHIN 3 KM OF YOU.</div>';
+          const extra = totalActive ? (' (' + totalActive + ' ACTIVE REPORT' + (totalActive > 1 ? 'S' : '') + ' ON SERVER)') : '';
+          el.alertsList.innerHTML = '<div class="muted" style="padding:16px;text-align:center;">ALLOW LOCATION ACCESS TO SEE CRIME &amp; HELP ALERTS WITHIN 3 KM OF YOU' + extra + '.</div>';
           return;
         }
         if (!list.length) {
@@ -4271,6 +4283,7 @@
         el.alertSubmitBtn.disabled = true;
         const gps = await acquireAlertGps();
         if (!gps) {
+          el.alertRadiusHint.textContent = 'GPS BLOCKED OR UNAVAILABLE — ALLOW LOCATION IN BROWSER';
           el.alertSubmitBtn.disabled = false;
           return;
         }
@@ -4322,6 +4335,10 @@
             el.alertTextInput.value = '';
             updateAlertWordCounter();
             el.alertRadiusHint.textContent = 'ALERT SENT · ' + (data.notifiedCount || 0) + ' SPIDEY(S) WITHIN 3KM NOTIFIED';
+            if (data.alert) {
+              currentAlerts = [data.alert].concat(currentAlerts.filter((x) => x.id !== data.alert.id));
+              renderAlerts(currentAlerts, true);
+            }
             loadAlerts(true);
           } else if (res.status === 404) {
             el.alertRadiusHint.textContent = 'SERVER UPDATE NEEDED (404): UPLOAD NEW SERVER.JS & REDEPLOY';
@@ -5089,7 +5106,8 @@
           top.style.justifyContent = 'space-between';
           top.style.fontSize = '10px';
           top.style.color = 'var(--amber)';
-          const targetLabel = item.targetTab === 'map' ? 'OPEN MAP →'
+          const targetLabel = item.targetTab === 'alerts' ? 'OPEN CRIME/HELP →'
+            : item.targetTab === 'map' ? 'OPEN MAP →'
             : item.targetTab === 'chats' ? 'OPEN CHAT →'
             : 'OPEN MULTI-VERSE →';
           top.innerHTML = '<span>[' + item.time + '] ' + (item.category || 'ALERT').toUpperCase() + '</span><span>' + targetLabel + '</span>';

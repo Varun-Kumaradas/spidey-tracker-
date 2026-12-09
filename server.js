@@ -310,7 +310,7 @@ app.get('/api/alerts', (req, res) => {
       list.push(serializeAlert(a));
     }
   }
-  res.json({ hasCoords, radiusMeters, alerts: list });
+  res.json({ hasCoords, radiusMeters, totalActive: crimeAlerts.length, alerts: list });
 });
 
 app.post('/api/alerts', (req, res) => {
