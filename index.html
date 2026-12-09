@@ -3993,7 +3993,7 @@
         stopRadarSpin();
         state.inSavedChatMode = false;
         document.body.classList.remove('home-mode');
-        el.homeLanding.classList.add('hidden');
+        el.homePanel.classList.add('hidden');
         el.cardsGrid.classList.add('hidden');
         el.chatBox.classList.add('hidden');
         el.composerWrap.classList.add('hidden');
@@ -5310,10 +5310,15 @@
         const isHttp = window.location.protocol === 'http:' || window.location.protocol === 'https:';
         if (isHttp) {
           el.enterRelayBtn.disabled = true;
+          const prevLabel = el.enterRelayBtn.textContent;
+          el.enterRelayBtn.textContent = 'ENTERING...';
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          const timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 5000) : null;
           try {
             const res = await fetch('/api/names/claim', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              signal: ctrl ? ctrl.signal : undefined,
               body: JSON.stringify({
                 name: candidateName,
                 clientId: state.myClientId,
@@ -5322,16 +5327,20 @@
                 country: { code: state.myCountryCode, name: state.myCountry }
               })
             });
-            const data = await res.json();
-            if (!res.ok) {
+            if (res.status === 409) {
+              const data = await res.json().catch(function () { return {}; });
               el.avatarNameError.textContent = data.error || 'SPIDEY NAME ALREADY TAKEN. CHOOSE ANOTHER.';
               el.avatarNameError.style.display = 'block';
               el.enterRelayBtn.disabled = false;
+              el.enterRelayBtn.textContent = prevLabel;
               el.userNameInput.focus();
               return;
             }
-          } catch (_) {}
-          el.enterRelayBtn.disabled = false;
+          } catch (_) {} finally {
+            if (timer) clearTimeout(timer);
+            el.enterRelayBtn.disabled = false;
+            el.enterRelayBtn.textContent = prevLabel;
+          }
         }
 
         state.myName = candidateName;
