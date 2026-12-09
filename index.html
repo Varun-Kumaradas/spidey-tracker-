@@ -1135,6 +1135,49 @@
       padding: 10px 12px 4px;
       letter-spacing: 0.06em;
     }
+    .alert-photos-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .alert-photo-thumb {
+      width: 78px;
+      height: 78px;
+      object-fit: cover;
+      border: 2px solid var(--accent);
+      cursor: pointer;
+    }
+    .alert-photo-preview-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    .alert-photo-remove {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid #fff;
+      background: #ff3b5c;
+      color: #fff;
+      font-size: 11px;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .chat-msg-img {
+      display: block;
+      max-width: 220px;
+      max-height: 220px;
+      object-fit: cover;
+      border: 2px solid var(--accent);
+      margin-top: 4px;
+      cursor: pointer;
+    }
     .alert-comment-form {
       display: flex;
       gap: 6px;
@@ -2233,6 +2276,15 @@
       transform: translateX(22px);
     }
   </style>
+  <div class="modal-backdrop hidden" id="photoLightboxModal" role="dialog" aria-modal="true" aria-label="Image Preview">
+    <div class="modal-card" style="max-width:92vw;max-height:92vh;padding:10px;text-align:center;">
+      <img id="photoLightboxImg" src="" alt="Preview" style="max-width:100%;max-height:76vh;object-fit:contain;border:2px solid var(--accent);" />
+      <div style="margin-top:8px;">
+        <button class="btn btn-sm btn-primary" id="closeLightboxBtn" type="button">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
@@ -2398,6 +2450,7 @@
         <div class="home-stats-pills">
           <span class="pill" id="homeCountryStat">REGION: ---</span>
           <span class="pill" id="homeSavedStat">CHATS: 0</span>
+          <span class="pill" id="homeFriendsStat" style="cursor:pointer;" title="View Spidey Friends">FRIENDS: 0</span>
         </div>
       </div>
 
@@ -2492,8 +2545,12 @@
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <input class="text-input" id="alertTextInput" type="text" maxlength="240" placeholder="Describe the crime or help needed (max 20 words)..." autocomplete="off" style="flex:1;min-width:180px;" />
+          <label class="btn btn-sm" id="alertPhotoLabel" style="cursor:pointer;">📷 PHOTOS (0/2)
+            <input id="alertPhotoInput" type="file" accept="image/*" multiple style="display:none;" />
+          </label>
           <button class="btn btn-sm btn-primary" id="alertSubmitBtn" type="submit" disabled>SHARE LOCATION &amp; ALERT</button>
         </div>
+        <div class="alert-photos-row hidden" id="alertPhotoPreviews"></div>
         <div class="alert-loc-bar">
           <span id="alertLocStatus">📍 ACQUIRING LIVE GPS LOCATION...</span>
           <span id="alertWordCount">0 / 20 WORDS</span>
@@ -2590,6 +2647,8 @@
         </div>
       </div>
       <form class="input-row" id="chatForm">
+        <button class="btn btn-sm hidden-btn" id="chatPhotoBtn" type="button" title="Send Photo (Saved Chats &amp; Friends)" disabled>📷</button>
+        <input id="chatPhotoInput" type="file" accept="image/*" style="display:none;" />
         <input
           class="text-input"
           id="msgInput"
@@ -2877,6 +2936,7 @@
         homeHeroIntro: document.getElementById('homeHeroIntro'),
         homeCountryStat: document.getElementById('homeCountryStat'),
         homeSavedStat: document.getElementById('homeSavedStat'),
+        homeFriendsStat: document.getElementById('homeFriendsStat'),
         homeGoMultiverseBtn: document.getElementById('homeGoMultiverseBtn'),
         homeGoMapBtn: document.getElementById('homeGoMapBtn'),
         homeGoChatsBtn: document.getElementById('homeGoChatsBtn'),
@@ -2908,6 +2968,14 @@
         alertWordCount: document.getElementById('alertWordCount'),
         alertRadiusHint: document.getElementById('alertRadiusHint'),
         alertSubmitBtn: document.getElementById('alertSubmitBtn'),
+        alertPhotoInput: document.getElementById('alertPhotoInput'),
+        alertPhotoLabel: document.getElementById('alertPhotoLabel'),
+        alertPhotoPreviews: document.getElementById('alertPhotoPreviews'),
+        chatPhotoBtn: document.getElementById('chatPhotoBtn'),
+        chatPhotoInput: document.getElementById('chatPhotoInput'),
+        photoLightboxModal: document.getElementById('photoLightboxModal'),
+        photoLightboxImg: document.getElementById('photoLightboxImg'),
+        closeLightboxBtn: document.getElementById('closeLightboxBtn'),
         alertsList: document.getElementById('alertsList'),
         mapBtn: document.getElementById('mapBtn'),
         mapPanel: document.getElementById('mapPanel'),
@@ -3070,11 +3138,12 @@
         if (changed) syncActiveSavedChat();
       }
 
-      function appendMessage(senderType, label, text, skipRecord, isSeen, msgTime) {
+      function appendMessage(senderType, label, text, skipRecord, isSeen, msgTime, imageUrl) {
         const timeStr = msgTime || nowTime();
         const seenState = Boolean(isSeen);
+        const imgSrc = imageUrl || '';
         if (!skipRecord) {
-          state.currentMessages.push({ senderType, label, text, time: timeStr, seen: seenState });
+          state.currentMessages.push({ senderType, label, text: text || '', image: imgSrc, time: timeStr, seen: seenState });
           syncActiveSavedChat();
         }
         const wrap = document.createElement('div');
@@ -3101,7 +3170,19 @@
 
         const bubble = document.createElement('div');
         bubble.className = 'msg-bubble';
-        bubble.textContent = text;
+        if (text) {
+          const txtSpan = document.createElement('div');
+          txtSpan.textContent = text;
+          bubble.appendChild(txtSpan);
+        }
+        if (imgSrc) {
+          const pic = document.createElement('img');
+          pic.className = 'chat-msg-img';
+          pic.src = imgSrc;
+          pic.alt = 'Shared photo';
+          pic.addEventListener('click', function () { openPhotoLightbox(imgSrc); });
+          bubble.appendChild(pic);
+        }
 
         wrap.appendChild(meta);
         wrap.appendChild(bubble);
@@ -3269,6 +3350,7 @@
                   partnerClientId: msg.fromClientId || '',
                   partnerHandle: msg.fromHandle || 'SPIDEY',
                   partnerName: msg.fromName || msg.fromHandle || 'SPIDEY',
+                  partnerUnveiled: Boolean(msg.fromName && msg.fromName !== msg.fromHandle),
                   partnerIntro: msg.intro || 'Exploring the multiverse anonymously.',
                   partnerHasBadge: Boolean(msg.badge),
                   partnerCountry: cName,
@@ -3282,29 +3364,32 @@
                 state.savedChats.unshift(entry);
               } else {
                 if (msg.fromClientId) entry.partnerClientId = msg.fromClientId;
-                if (msg.fromName) entry.partnerName = msg.fromName;
+                if (msg.fromName) {
+                  entry.partnerName = msg.fromName;
+                  if (msg.fromName !== entry.partnerHandle) entry.partnerUnveiled = true;
+                }
                 entry.online = true;
                 entry.updatedAt = nowTime();
               }
-              const isViewingThisSaved = state.inSavedChatMode && state.status === 'connected' && (
-                (msg.fromClientId && state.partnerClientId === msg.fromClientId) ||
-                state.currentChatId === entry.id
+              const isViewingThisSaved = state.status === 'connected' && (
+                (state.inSavedChatMode && ((msg.fromClientId && state.partnerClientId === msg.fromClientId) || state.currentChatId === entry.id)) ||
+                (!state.inSavedChatMode && msg.fromClientId && state.partnerClientId === msg.fromClientId)
               );
               if (isViewingThisSaved) {
                 setTyping('');
                 playTone(660, 0.06, 'square');
-                appendMessage('stranger', (entry.partnerName || 'SPIDEY') + ' (' + code + ')', msg.text);
+                appendMessage('stranger', (entry.partnerName || 'SPIDEY') + ' (' + code + ')', msg.text || '', false, false, null, msg.image || '');
                 if (liveWs && liveWs.readyState === 1 && entry.partnerClientId) {
                   liveWs.send(JSON.stringify({ type: 'direct_seen', toClientId: entry.partnerClientId, toHandle: entry.partnerHandle }));
                 }
               } else {
                 entry.messages = entry.messages || [];
-                entry.messages.push({ senderType: 'stranger', label: (entry.partnerName || 'SPIDEY') + ' (' + code + ')', text: msg.text, seen: false, time: nowTime() });
+                entry.messages.push({ senderType: 'stranger', label: (entry.partnerName || 'SPIDEY') + ' (' + code + ')', text: msg.text || '', image: msg.image || '', seen: false, time: nowTime() });
                 persistSavedChats();
                 renderChatList();
                 playTone(660, 0.06, 'square');
               }
-              triggerAlert('message', (entry.partnerName || 'Spidey') + ': ' + msg.text, entry.id);
+              triggerAlert('message', (entry.partnerName || 'Spidey') + ': ' + (msg.text || '📷 Sent a photo'), entry.id);
             } else if (msg.type === 'direct_typing') {
               if (state.inSavedChatMode && state.status === 'connected' && (!msg.fromClientId || state.partnerClientId === msg.fromClientId)) {
                 setTyping((msg.fromName || state.partnerName || 'SPIDEY') + ' IS TYPING...');
@@ -3526,6 +3611,11 @@
           el.msgInput.disabled = false;
           el.msgInput.placeholder = 'Type a message and press Enter...';
           el.sendBtn.disabled = false;
+        }
+        const canSendPhoto = state.status === 'connected' && (state.currentChatSaved || state.inSavedChatMode);
+        if (el.chatPhotoBtn) {
+          el.chatPhotoBtn.classList.toggle('hidden-btn', !canSendPhoto);
+          el.chatPhotoBtn.disabled = !canSendPhoto;
         }
         applyChatModeButtons();
       }
@@ -3827,6 +3917,11 @@
         el.homeHeroIntro.textContent = state.myIntro || 'Anonymous Spidey exploring the Multi-Verse.';
         el.homeCountryStat.textContent = 'REGION: ' + getShortCountry(state.myCountryCode, state.myCountry);
         el.homeSavedStat.textContent = 'CHATS: ' + state.savedChats.length;
+        if (el.homeFriendsStat) {
+          const fc = Array.isArray(friendsData.friends) ? friendsData.friends.length : 0;
+          const rc = Array.isArray(friendsData.incomingRequests) ? friendsData.incomingRequests.length : 0;
+          el.homeFriendsStat.textContent = 'FRIENDS: ' + fc + (rc ? ' (' + rc + ' REQ)' : '');
+        }
       }
 
       function showHomeView() {
@@ -3920,6 +4015,73 @@
 
       let selectedAlertType = 'crime';
       let currentAlerts = [];
+      let pendingAlertPhotos = [];
+
+      function openPhotoLightbox(src) {
+        if (!src || !el.photoLightboxModal || !el.photoLightboxImg) return;
+        el.photoLightboxImg.src = src;
+        el.photoLightboxModal.classList.remove('hidden');
+      }
+
+      function compressImageFile(file, maxDim, quality) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('Read failed'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Image load failed'));
+            img.onload = () => {
+              const limit = maxDim || 900;
+              let w = img.width;
+              let h = img.height;
+              if (w > limit || h > limit) {
+                if (w >= h) { h = Math.round((h * limit) / w); w = limit; }
+                else { w = Math.round((w * limit) / h); h = limit; }
+              }
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              resolve(canvas.toDataURL('image/jpeg', quality || 0.72));
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function renderAlertPhotoPreviews() {
+        if (!el.alertPhotoPreviews || !el.alertPhotoLabel) return;
+        const inputEl = el.alertPhotoInput;
+        el.alertPhotoLabel.childNodes[0].textContent = '📷 PHOTOS (' + pendingAlertPhotos.length + '/2) ';
+        el.alertPhotoPreviews.innerHTML = '';
+        if (!pendingAlertPhotos.length) {
+          el.alertPhotoPreviews.classList.add('hidden');
+          return;
+        }
+        el.alertPhotoPreviews.classList.remove('hidden');
+        pendingAlertPhotos.forEach((src, idx) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'alert-photo-preview-wrap';
+          const img = document.createElement('img');
+          img.className = 'alert-photo-thumb';
+          img.src = src;
+          img.alt = 'Alert Photo ' + (idx + 1);
+          img.addEventListener('click', function () { openPhotoLightbox(src); });
+          const rm = document.createElement('button');
+          rm.type = 'button';
+          rm.className = 'alert-photo-remove';
+          rm.textContent = '×';
+          rm.addEventListener('click', function () {
+            pendingAlertPhotos.splice(idx, 1);
+            renderAlertPhotoPreviews();
+          });
+          wrap.appendChild(img);
+          wrap.appendChild(rm);
+          el.alertPhotoPreviews.appendChild(wrap);
+        });
+      }
       let friendsData = { friends: [], incomingRequests: [], outgoingRequests: [] };
       let qrStream = null;
       let qrRafId = null;
@@ -3946,7 +4108,7 @@
             resolve(state.myGps);
             return;
           }
-          if (!('geolocation' in navigator)) {
+          if (!('geolocation' in navigator) || !navigator.geolocation) {
             el.alertLocStatus.textContent = '📍 GPS NOT SUPPORTED ON THIS DEVICE';
             resolve(null);
             return;
@@ -3990,7 +4152,6 @@
       }
 
       function showFriendsView() {
-        stopRadarSpin();
         state.inSavedChatMode = false;
         document.body.classList.remove('home-mode');
         el.homePanel.classList.add('hidden');
@@ -4181,6 +4342,9 @@
         const outgoing = Array.isArray(friendsData.outgoingRequests) ? friendsData.outgoingRequests : [];
         if (el.friendsBtn) {
           el.friendsBtn.textContent = 'FRIENDS (' + friends.length + ')' + (incoming.length ? ' · ' + incoming.length + ' REQ' : '');
+        }
+        if (el.homeFriendsStat) {
+          el.homeFriendsStat.textContent = 'FRIENDS: ' + friends.length + (incoming.length ? ' (' + incoming.length + ' REQ)' : '');
         }
         if (el.friendRequestsList) {
           el.friendRequestsList.innerHTML = '';
@@ -4620,6 +4784,19 @@
           foot.appendChild(btns);
           card.appendChild(head);
           card.appendChild(textEl);
+          if (Array.isArray(a.images) && a.images.length > 0) {
+            const picsRow = document.createElement('div');
+            picsRow.className = 'alert-photos-row';
+            a.images.slice(0, 2).forEach((src) => {
+              const img = document.createElement('img');
+              img.className = 'alert-photo-thumb';
+              img.src = src;
+              img.alt = 'Alert evidence photo';
+              img.addEventListener('click', function () { openPhotoLightbox(src); });
+              picsRow.appendChild(img);
+            });
+            card.appendChild(picsRow);
+          }
           card.appendChild(foot);
           if (editForm) card.appendChild(editForm);
 
@@ -4829,7 +5006,7 @@
         el.chatLog.innerHTML = '';
         appendSystem('RESUMED SAVED CHAT WITH ' + entry.partnerName + ' (' + entry.partnerCountry + ')');
         state.currentMessages.forEach((m) => {
-          appendMessage(m.senderType, m.label, m.text, true, m.seen, m.time);
+          appendMessage(m.senderType, m.label, m.text, true, m.seen, m.time, m.image);
         });
         showSavedThreadView();
         renderCards();
@@ -4847,8 +5024,10 @@
           return;
         }
         state.savedChats.forEach((c) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
+          const btn = document.createElement('div');
+          btn.setAttribute('role', 'button');
+          btn.tabIndex = 0;
+          btn.style.cursor = 'pointer';
           btn.className = 'saved-chat-item';
 
           const avBox = document.createElement('div');
@@ -5018,9 +5197,60 @@
       el.homeGoChatsBtn.addEventListener('click', showChatListView);
       el.homeGoAlertsBtn.addEventListener('click', showAlertsView);
       el.alertsBtn.addEventListener('click', showAlertsView);
+      if (el.closeLightboxBtn) {
+        el.closeLightboxBtn.addEventListener('click', function () { el.photoLightboxModal.classList.add('hidden'); });
+      }
+      if (el.photoLightboxModal) {
+        el.photoLightboxModal.addEventListener('click', function (ev) {
+          if (ev.target === el.photoLightboxModal) el.photoLightboxModal.classList.add('hidden');
+        });
+      }
+      if (el.alertPhotoInput) {
+        el.alertPhotoInput.addEventListener('change', async function () {
+          const files = Array.from(el.alertPhotoInput.files || []);
+          for (const file of files) {
+            if (pendingAlertPhotos.length >= 2) break;
+            try {
+              const dataUrl = await compressImageFile(file, 900, 0.72);
+              pendingAlertPhotos.push(dataUrl);
+            } catch (_) {}
+          }
+          el.alertPhotoInput.value = '';
+          renderAlertPhotoPreviews();
+        });
+      }
+      if (el.chatPhotoBtn && el.chatPhotoInput) {
+        el.chatPhotoBtn.addEventListener('click', function () {
+          if (state.status !== 'connected' || (!state.currentChatSaved && !state.inSavedChatMode)) return;
+          el.chatPhotoInput.click();
+        });
+        el.chatPhotoInput.addEventListener('change', async function () {
+          const file = el.chatPhotoInput.files && el.chatPhotoInput.files[0];
+          el.chatPhotoInput.value = '';
+          if (!file || state.status !== 'connected' || (!state.currentChatSaved && !state.inSavedChatMode)) return;
+          try {
+            const dataUrl = await compressImageFile(file, 900, 0.72);
+            playTone(520, 0.05, 'triangle');
+            appendMessage('me', 'YOU (' + state.myCountryCode + ')', '', false, false, null, dataUrl);
+            if (state.mode === 'live' && liveWs && liveWs.readyState === 1) {
+              liveWs.send(JSON.stringify({
+                type: 'direct_chat',
+                toClientId: state.partnerClientId || '',
+                toHandle: state.partnerHandle || '',
+                fromName: state.myName || state.myHandle,
+                text: '',
+                image: dataUrl
+              }));
+            }
+          } catch (_) {
+            showToast('Could not process image.');
+          }
+        });
+      }
       if (el.friendsBtn) el.friendsBtn.addEventListener('click', showFriendsView);
+      if (el.homeFriendsStat) el.homeFriendsStat.addEventListener('click', showFriendsView);
       if (el.refreshFriendsBtn) el.refreshFriendsBtn.addEventListener('click', function () { loadFriends(false); });
-      if (el.backFromFriendsBtn) el.backFromFriendsBtn.addEventListener('click', showLiveChatView);
+      if (el.backFromFriendsBtn) el.backFromFriendsBtn.addEventListener('click', showChatView);
       if (el.scanQrBtn) el.scanQrBtn.addEventListener('click', startQrScanner);
       if (el.stopQrBtn) el.stopQrBtn.addEventListener('click', stopQrScanner);
       if (el.qrFileInput) {
@@ -5092,11 +5322,14 @@
             lat: gps.lat,
             lng: gps.lng,
             text,
+            images: pendingAlertPhotos.slice(0, 2),
             resolved: false,
             createdAt: new Date().toISOString()
           });
           saveLocalAlerts(local);
           el.alertTextInput.value = '';
+          pendingAlertPhotos = [];
+          renderAlertPhotoPreviews();
           updateAlertWordCounter();
           el.alertRadiusHint.textContent = 'SAVED LOCALLY (PREVIEW MODE) · DEPLOY ON RENDER FOR LIVE 3KM ALERTS';
           loadAlerts(true);
@@ -5116,7 +5349,8 @@
               country: { code: state.myCountryCode, name: state.myCountry },
               lat: gps.lat,
               lng: gps.lng,
-              text
+              text,
+              images: pendingAlertPhotos.slice(0, 2)
             })
           });
           const raw = await res.text();
@@ -5124,6 +5358,8 @@
           try { data = JSON.parse(raw); } catch (_) {}
           if (res.ok) {
             el.alertTextInput.value = '';
+            pendingAlertPhotos = [];
+            renderAlertPhotoPreviews();
             updateAlertWordCounter();
             el.alertRadiusHint.textContent = 'ALERT SENT · ' + (data.notifiedCount || 0) + ' SPIDEY(S) WITHIN 3KM NOTIFIED';
             if (data.alert) {

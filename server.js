@@ -149,6 +149,7 @@ function serializeAlert(a, viewerLat, viewerLng, viewerClientId, isAdmin) {
     lat: a.lat,
     lng: a.lng,
     text: a.text,
+    images: Array.isArray(a.images) ? a.images : [],
     resolved: Boolean(a.resolved),
     editedAt: a.editedAt || null,
     createdAt: a.createdAt,
@@ -392,6 +393,10 @@ app.post('/api/alerts', (req, res) => {
   if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
     return res.status(400).json({ error: 'Valid GPS location is required.' });
   }
+  const rawImages = Array.isArray(req.body.images) ? req.body.images : [];
+  const images = rawImages
+    .filter((img) => typeof img === 'string' && img.startsWith('data:image/') && img.length <= 1500000)
+    .slice(0, 2);
 
   const alert = {
     id: 'alt_' + (alertSeq++),
@@ -406,6 +411,7 @@ app.post('/api/alerts', (req, res) => {
     lat,
     lng,
     text,
+    images,
     resolved: false,
     onMyWay: [],
     comments: [],
@@ -812,7 +818,8 @@ wss.on('connection', (ws, req) => {
       }));
     } else if (msg.type === 'direct_chat') {
       const text = String(msg.text || '').trim().slice(0, 500);
-      if (!text) return;
+      const image = (typeof msg.image === 'string' && msg.image.startsWith('data:image/') && msg.image.length <= 1500000) ? msg.image : '';
+      if (!text && !image) return;
       const target = findTargetClient(msg.toClientId, msg.toHandle);
       const payload = {
         type: 'direct_chat',
@@ -823,7 +830,8 @@ wss.on('connection', (ws, req) => {
         avatarId: ws.avatarId,
         intro: ws.intro,
         badge: ws.badge,
-        text
+        text,
+        image
       };
       if (target) {
         target.send(JSON.stringify(payload));
